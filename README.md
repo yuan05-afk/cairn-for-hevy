@@ -25,7 +25,7 @@ Cairn asks Hevy for `read-workout` and `read-profile`, and never writes. From ea
 
 ## Run it
 
-Needs Node 22 or later and pnpm. No Hevy account needed: development uses a stand-in for Hevy with made-up people, and a real PostgreSQL that lives in `.dev/`.
+Needs Node 22 and pnpm. No Hevy account needed: development uses a stand-in for Hevy with made-up people, and a real PostgreSQL that lives in `.dev/`.
 
 ```sh
 pnpm install
