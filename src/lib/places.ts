@@ -37,6 +37,9 @@ export type Lift = {
 /** Lowest rung of a body-weight lift: help of an unknown or very large amount. */
 export const WITH_HELP = -999;
 
+/** Below the first place. Proves nothing, but may after someone corrects how they log dumbbells. */
+export const NOWHERE = -9999;
+
 const PLATES: readonly (readonly [kg: number, lb: number])[] = [
   [20, 45],
   [15, 35],

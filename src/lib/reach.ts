@@ -11,7 +11,7 @@
  *     person's language, and anyone can name a custom exercise "Squat (Barbell)".
  *  5. When the log is unclear we claim less, never more.
  */
-import { findLift, LIFTS, WITH_HELP, type Lift, type LiftId, type Unit } from "./places";
+import { findLift, LIFTS, NOWHERE, WITH_HELP, type Lift, type LiftId, type Unit } from "./places";
 
 /** The parts of Hevy's workout format this rule reads. */
 export type HevySet = { type?: string | null; weight_kg?: number | null; reps?: number | null };
@@ -136,7 +136,7 @@ export function marksOf(workout: HevyWorkout, prefs: Prefs): Mark[] {
     for (const set of exercise.sets ?? []) {
       const loadKg = set ? loadOf(known.read, set) : undefined;
       if (loadKg === undefined) continue;
-      const place = placeReached(lift, loadKg, prefs);
+      const place = placeReached(lift, loadKg, prefs) ?? (lift.measure === "hand" ? NOWHERE : undefined);
       if (place === undefined) continue;
       const have = best.get(lift.id);
       if (!have || place > have.place || (place === have.place && loadKg > have.loadKg)) {

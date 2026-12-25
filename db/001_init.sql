@@ -14,7 +14,9 @@ create table people (
   username    text,
   unit        text not null default 'kg' check (unit in ('kg', 'lbs')),
   dumbbells   text not null default 'each' check (dumbbells in ('each', 'both')),
-  created_at  timestamptz not null default now()
+  created_at  timestamptz not null default now(),
+  -- Hevy ended the connection. Training data is gone; what they wrote waits 30 days.
+  ended_at    timestamptz
 );
 
 create table sessions (
@@ -31,7 +33,9 @@ create table connections (
   access_sealed   bytea not null,
   refresh_sealed  bytea not null,
   expires_at      timestamptz not null,
-  connected_at    timestamptz not null default now()
+  connected_at    timestamptz not null default now(),
+  -- Set when Hevy refuses us for a reason we do not know. After a week we treat it as ended.
+  refused_since   timestamptz
 );
 
 -- How far we have read someone's history, so a stop never means starting over.
@@ -43,7 +47,6 @@ create table syncs (
   started_at   timestamptz not null default now(),
   since        timestamptz,
   restarts     int  not null default 0,
-  asked_at     timestamptz,
   finished_at  timestamptz,
   lease_until  timestamptz
 );
@@ -315,6 +318,17 @@ create function pause_hevy(seconds int) returns void
   language sql security definer set search_path = public, pg_temp as $$
   update hevy_budget set paused_until = clock_timestamp() + make_interval(secs => seconds) $$;
 
+-- Hevy says the connection is over: training data goes at once, notes it proved go out of sight.
+create function end_connection(p uuid) returns void
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  delete from marks where person_id = p;
+  delete from syncs where person_id = p;
+  delete from connections where person_id = p;
+  update people set ended_at = now(), username = null where id = p;
+  update notes set lapsed = true where author_id = p;
+end $$;
+
 -- Everything that came from Hevy goes. What a person wrote stays only if they said so.
 create function leave_cairn(p uuid, keep_notes boolean, keep_letters boolean) returns void
   language plpgsql security definer set search_path = public, pg_temp as $$
@@ -332,5 +346,5 @@ grant execute on function seal_letter(uuid, text, smallint, text, text, boolean,
   letter_at_link(bytea), pick_up_letter(bytea), sent_letters(), burn_letter(uuid),
   block_sender(uuid), block_author(uuid) to cairn_web;
 grant execute on function check_notes(uuid), take_hevy_calls(int, int, int), pause_hevy(int),
-  leave_cairn(uuid, boolean, boolean) to cairn_worker;
+  end_connection(uuid), leave_cairn(uuid, boolean, boolean) to cairn_worker;
 grant usage on schema public to cairn_web, cairn_worker;

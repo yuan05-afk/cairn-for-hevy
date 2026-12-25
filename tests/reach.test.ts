@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findLift, LIFTS, placeFromSlug, placeName, placeSlug, WITH_HELP } from "@/lib/places";
+import { findLift, LIFTS, NOWHERE, placeFromSlug, placeName, placeSlug, WITH_HELP } from "@/lib/places";
 import { loadOf, marksOf, placeReached, totalPlaces, type HevySet, type Prefs } from "@/lib/reach";
 
 const KG: Prefs = { unit: "kg", dumbbells: "each" };
@@ -118,6 +118,10 @@ describe("dumbbells", () => {
   it("reads the number as one hand unless the person says otherwise", () => {
     expect(top(DB, [{ weight_kg: 40, reps: 8 }])).toBe(40);
     expect(top(DB, [{ weight_kg: 40, reps: 8 }], { ...KG, dumbbells: "both" })).toBe(20);
+  });
+  it("remembers a light pair in case the person later says they log each hand", () => {
+    expect(top(DB, [{ weight_kg: 8, reps: 8 }], { ...KG, dumbbells: "both" })).toBe(NOWHERE);
+    expect(totalPlaces({ "dumbbell-bench": NOWHERE })).toBe(0);
   });
   it("never mixes with the barbell, and the choice never touches the barbell", () => {
     expect(marksOf(workout(DB, [{ weight_kg: 60, reps: 1 }]), KG)).toEqual([{ lift: "dumbbell-bench", place: 60, loadKg: 60 }]);
