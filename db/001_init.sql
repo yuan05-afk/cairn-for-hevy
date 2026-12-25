@@ -154,6 +154,10 @@ create function i_reached(l text, kg smallint) returns boolean
   language sql stable security definer set search_path = public, pg_temp
   as $$ select reached(me(), l, kg) $$;
 
+create function i_reported(n uuid) returns boolean
+  language sql stable security definer set search_path = public, pg_temp
+  as $$ select exists (select from reports where reporter_id = me() and note_id = n) $$;
+
 create function apart_from(other uuid) returns boolean
   language sql stable security definer set search_path = public, pg_temp
   as $$ select exists (select from blocks
@@ -180,7 +184,7 @@ create policy own on blocks  for all    to cairn_web using (person_id = me()) wi
 
 create policy read_book on notes for select to cairn_web using (
   author_id = me()
-  or (status = 'shown' and not lapsed and i_reached(lift, place_kg) and not apart_from(author_id)));
+  or (status = 'shown' and not lapsed and i_reached(lift, place_kg) and not apart_from(author_id) and not i_reported(id)));
 create policy sign_book on notes for insert to cairn_web with check (
   author_id = me() and i_reached(lift, place_kg) and status in ('shown', 'waiting') and not lapsed);
 create policy take_down on notes for delete to cairn_web using (author_id = me());
@@ -291,6 +295,20 @@ begin
   return found;
 end $$;
 
+-- A report hides the note from the reporter at once, and from everyone after a second report, until a person has looked.
+create function report_note(n_id uuid, why text) returns boolean
+  language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if me() is null or not exists (select from notes where id = n_id and author_id is distinct from me() and i_reached(lift, place_kg)) then
+    return false;
+  end if;
+  insert into reports (reporter_id, note_id, reason) values (me(), n_id, why) on conflict do nothing;
+  if (select count(*) from reports where note_id = n_id and closed_at is null) >= 2 then
+    update notes set status = 'waiting' where id = n_id and status = 'shown';
+  end if;
+  return true;
+end $$;
+
 -- ---------------------------------------------------------------- work for the worker
 
 -- When a log changes, notes at places it no longer proves step out of sight, and come back if it does.
@@ -341,10 +359,10 @@ begin
 end $$;
 
 revoke execute on all functions in schema public from public;
-grant execute on function me(), i_reached(text, smallint), apart_from(uuid) to cairn_web, cairn_worker;
+grant execute on function me(), i_reached(text, smallint), apart_from(uuid), i_reported(uuid) to cairn_web, cairn_worker;
 grant execute on function seal_letter(uuid, text, smallint, text, text, boolean, bytea, bytea),
   letter_at_link(bytea), pick_up_letter(bytea), sent_letters(), burn_letter(uuid),
-  block_sender(uuid), block_author(uuid) to cairn_web;
+  block_sender(uuid), block_author(uuid), report_note(uuid, text) to cairn_web;
 grant execute on function check_notes(uuid), take_hevy_calls(int, int, int), pause_hevy(int),
   end_connection(uuid), leave_cairn(uuid, boolean, boolean) to cairn_worker;
 grant usage on schema public to cairn_web, cairn_worker;
