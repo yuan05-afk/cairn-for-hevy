@@ -132,6 +132,7 @@ export function Under({ lift, place, unit, been, letters, newcomer, onChange }: 
 
       {!been ? <section><p>You have not been here yet, so this book is closed.</p></section> : (
         <section className="book">
+          {letters.length > 0 && <h3>The book</h3>}
           {problem && <p role="alert" className="problem">{problem} <button type="button" className="text-button" onClick={load}>Open the book again</button></p>}
           {!book && !problem && <p className="quiet">Opening the book</p>}
           {book?.open === false && <p>Your log no longer shows this weight, so the book has closed.</p>}

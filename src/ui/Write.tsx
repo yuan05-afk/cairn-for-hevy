@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { findLift, LIFTS, placeName, type LiftId, type Unit } from "@/lib/places";
 import { ask, failed } from "./ask";
+import { StoneClosing } from "./Stone";
 
 const randomLink = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replaceAll("+", "-").replaceAll("/", "_");
 export const linkOf = (secret: string) => `${location.origin}/l/${secret}`;
@@ -52,11 +53,11 @@ export function Write({ unit, lift: startLift, kg: startKg }: { unit: Unit; lift
     setState("sealed");
   };
 
-  const where = `${lift.name}, ${at.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}`;
+  const where = `${at.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())} on the ${lift.name.toLowerCase()}`;
   return (
     <div className="desk" data-state={state}>
       <h1>{state === "sealed" ? "Sealed." : "Leave a letter"}</h1>
-      <form onSubmit={sealIt} inert={state === "sealed"} className="sheet">
+      {state === "sealed" ? <StoneClosing text={f.text} /> : <form onSubmit={sealIt} className="sheet">
         <fieldset className="who"><legend>Who is it for?</legend>
           <label><input type="radio" name="who" checked={!toSelf} onChange={() => setToSelf(false)} /> Someone else</label>
           <label><input type="radio" name="who" checked={toSelf} onChange={() => setToSelf(true)} /> Me, when I get there</label>
@@ -76,8 +77,7 @@ export function Write({ unit, lift: startLift, kg: startKg }: { unit: Unit; lift
           : <>You get a link to send. The first person who opens it and connects Hevy is the one it is for. They see the names and the weight at once, and your words only when their log shows the lift. You will not see their training.</>}</p>
         {problem && <p role="alert" className="problem">{problem}</p>}
         <button className="button" disabled={state !== "writing"}>{state === "sealing" ? "Sealing" : "Seal the letter"}</button>
-        <svg className="seal-stone" viewBox="0 0 300 300" aria-hidden="true" focusable="false"><circle cx="150" cy="150" r="145" fill="url(#stone)" /><circle cx="150" cy="150" r="145" fill="url(#grain)" /><circle cx="150" cy="150" r="118" fill="none" stroke="#6d6a61" strokeOpacity=".55" strokeWidth="3" /><circle cx="150" cy="150" r="21" fill="#4b4942" /></svg>
-      </form>
+      </form>}
       {state === "sealed" && <div className="after" role="status">
         <p>{toSelf ? `It is waiting for you at ${where}.` : `It is waiting for ${f.to} at ${where}. Send them the link, and nothing more happens until they lift it.`}</p>
         {!toSelf && <ShareLink secret={ticket.current!.link} to={f.to} />}

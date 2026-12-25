@@ -142,7 +142,7 @@ export function Mountain({ initial, unit, connected, start }: { initial: M; unit
                   <Plate lift={lift} place={place} unit={unit} index={i} count={shown} top={i === shown - 1 || i === highestIndex || isOpen || openIndex === i + 1}
                     fog={been(place.kg) ? 0 : Math.min(0.92, 0.72 + above * 0.05)} note={m.signed.includes(`${liftId}/${place.kg}`) ? "signed" : undefined} />
                 </button>
-                {i === highestIndex && !isOpen && <span className="you-are-here">You are here</span>}
+                {i === highestIndex && open === null && <span className="you-are-here">You are here</span>}
                 <div className="drawer" id={`under-${place.kg}`} inert={!isOpen}><div>
                   {isOpen && <Under lift={lift} place={place} unit={unit} been={been(place.kg)} letters={letters} newcomer={!m.signed.length}
                     onChange={() => { void ask<SyncState & { mountain: M }>("sync", { now: false }).then((r) => { if (!failed(r)) setM(r.mountain); }); }} />}
