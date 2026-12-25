@@ -90,8 +90,10 @@ input[type=radio], input[type=checkbox] { width: 1.375rem; height: 1.375rem; mar
 /* Slid aside, not gone: its edge stays in reach to slide it back. */
 li[data-open] > .plate-button { transform: translateX(calc(50vw + (var(--edge) - 52) * var(--u))) rotate(1.5deg); }
 @media (min-width: 48rem) { li[data-open] > .plate-button { transform: translateX(calc(250 * var(--u))) rotate(2deg); } }
-.you-are-here { position: absolute; top: calc(50% + 6 * var(--u)); right: max(.5rem, calc(50% - 258 * var(--u))); font-weight: 660; font-size: .9375rem; line-height: 1.05; width: 3.6rem; text-align: right; pointer-events: none; }
+.you-are-here { position: absolute; left: min(calc(50% + (var(--edge) + 14) * var(--u)), calc(100% - 4.1rem)); font-weight: 660; font-size: .9375rem; line-height: 1.05; width: 3.6rem; pointer-events: none; }
 li:has(.you-are-here) .you-are-here { top: calc(var(--h) * var(--u) / 2 + 4 * var(--u)); transform: translateY(-50%); }
+/* No room beside a wide plate on a phone, so it is written on the iron. */
+@media (max-width: 40rem) { .you-are-here[data-wide] { left: auto; right: calc(50% - (var(--edge) - 14) * var(--u)); text-align: right; color: var(--chalk); } li:has(.you-are-here[data-wide]) .you-are-here { top: calc((var(--h) / 2 + 12) * var(--u)); } }
 /* A letter showing its corner from under a plate */
 .tucked { position: absolute; z-index: -1; left: calc(50% + (var(--edge) - 34) * var(--u)); top: calc((var(--h) - 7) * var(--u)); width: calc(64 * var(--u)); height: calc(25 * var(--u)); transform: rotate(10deg) skewX(-14deg); background: linear-gradient(90deg, #cfc7b2, var(--paper) 45%); box-shadow: 0 calc(3 * var(--u)) calc(4 * var(--u)) #0007; }
 .tucked::after { content: ""; position: absolute; right: 12%; top: 26%; width: calc(12 * var(--u)); aspect-ratio: 1; border-radius: 50%; background: var(--wax); box-shadow: inset 1px 1px 2px #fff5, 0 1px 1px #0005; }
@@ -127,9 +129,9 @@ li[data-open] .drawer > div { padding: calc(20 * var(--u)) .625rem calc(56 * var
 .stone-bed { container-type: inline-size; }
 @media (hover: hover) { .stone:hover:not(:disabled) { transform: translateX(6px) rotate(3deg); } }
 /* The writer's side of the same moment */
-.closing { min-height: 19rem; max-height: 24rem; box-shadow: 0 10px 24px -10px #1b252b80, 0 1px 3px #1b252b44; background: var(--paper); }
-.closing .stone { width: min(118cqw, 34rem); height: auto; aspect-ratio: 1; inset: 50% auto auto 50%; margin: 0; translate: -50% -50%; cursor: default; animation: roll 1300ms cubic-bezier(.45, 0, .15, 1) both 250ms; }
-.closing .stone-paper { max-height: 24rem; }
+.closing { height: 20rem; box-shadow: 0 10px 24px -10px #1b252b80, 0 1px 3px #1b252b44; background: var(--paper); }
+.closing .stone { width: min(88cqw, 18.5rem); height: auto; aspect-ratio: 1; inset: 50% auto auto 50%; margin: 0; translate: -50% -50%; cursor: default; animation: roll 1300ms cubic-bezier(.45, 0, .15, 1) both 250ms; }
+.closing .stone-paper { align-self: start; max-height: 20rem; overflow: hidden; }
 @keyframes roll { from { transform: translateX(130cqw) rotate(200deg); } }
 .letter-text { font-size: 1.875rem; }
 .letter-text.hand-2, .letter-text.hand-3 { font-size: 1.5rem; }
@@ -206,6 +208,12 @@ th, td { text-align: start; vertical-align: top; padding: .625rem .75rem .625rem
   .hero-words { align-self: center; padding: 0 0 10svh; }
   .leaf.wide { grid-template-columns: 1fr 26rem; gap: 4rem; }
   .leaf:nth-child(even):not(.wide) { padding-inline-start: max(1.25rem, calc(50vw - 6rem)); }
+}
+/* A phone on its side: the mountain gets the room, the lifts become one line of names. */
+@media (max-height: 30rem) {
+  .range svg { display: none; }
+  .range button { flex: 1 0 auto; min-height: 2.75rem; align-content: center; padding: .25rem .75rem; white-space: nowrap; }
+  .statement h1 { font-size: 1.5rem; } .statement h1 br { display: none; }
 }
 @media (max-width: 22rem) { .pair { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: 1ms !important; transition-delay: 0s !important; animation-duration: 1ms !important; animation-delay: 0s !important; } }

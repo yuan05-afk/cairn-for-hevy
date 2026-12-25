@@ -50,7 +50,7 @@ export function Landing({ say, left, contact }: { say?: string; left?: boolean; 
           <p>Write to the you who finally benches 100. Once it is sealed, even you cannot read it before then.</p></section>
 
         <section className="leaf dark"><h2>The empty bar has a book too</h2>
-          <p>20 kg is where strong people write to someone on their first day. The low plates sit closest together, because the first kilos are the biggest steps.</p></section>
+          <p>Anyone who has been past 20 kg can write there for someone on their first day. The low plates sit closest together, because the first kilos are the biggest steps.</p></section>
 
         <section className="leaf"><h2>What counts as being there</h2>
           <p>One finished rep, in any kind of set. Being at 100 means you have been past 60. A missed rep does not count, and nothing you lift is ever compared with anyone.</p>

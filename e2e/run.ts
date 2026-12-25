@@ -186,6 +186,15 @@ await step("works by keyboard alone, with motion off", async () => {
   const plate = v.page.getByRole("button", { name: /^180 kg/ }); await plate.focus(); await v.page.keyboard.press("Enter"); assert.equal(await plate.getAttribute("aria-expanded"), "true");
   await v.page.getByRole("heading", { name: "Deadlift, 180 kg" }).waitFor(); await v.page.keyboard.press("Enter"); assert.equal(await plate.getAttribute("aria-expanded"), "false"); await v.context.close();
 });
+await step("'You are here' can be read, for a beginner and a strong lifter, on narrow and wide screens", async () => {
+  const light = (rgb: string) => { const [r, g, b] = rgb.match(/[\d.]+/g)!.map(Number); return (r! + g! + b!) / 3 > 128; };
+  for (const [who, width] of [["beginner", 320], ["beginner", 390], ["beginner", 1440], ["steady-kg", 320], ["steady-kg", 390], ["steady-kg", 1440]] as const) {
+    const v = await visitor(b, { viewport: { width, height: 844 } }); await signIn(v.page, who); await headline(v.page).filter({ hasText: "been to" }).waitFor();
+    const r = await v.page.evaluate(() => { const l = document.querySelector(".you-are-here")!, a = l.getBoundingClientRect(), n = l.closest("li")!, p = n.querySelector(".plate > path")!.getBoundingClientRect(), t = n.querySelector(".plate-name")!.getBoundingClientRect();
+      return { on: a.left < p.right - 2, whole: a.right <= p.right + 1, screen: a.right <= innerWidth, overName: a.left < t.right, color: getComputedStyle(l).color }; });
+    assert.ok(r.screen && !r.overName && (r.on ? r.whole && light(r.color) : !light(r.color)), `${who} at ${width}: ${JSON.stringify(r)}`); await v.context.close();
+  }
+});
 await step("no errors in either person's browser", async () => { assert.deepEqual([...dad.complaints, ...kid.complaints], []); });
 
 await b.close();

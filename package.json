@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "tsx dev/up.ts",
+    "dev:production": "tsx dev/up.ts --production",
     "build": "next build",
     "start": "next start -p 4200",
     "typecheck": "tsc --noEmit",

@@ -13,10 +13,15 @@ export type Book = { open: false } | { open: true; notes: Note[]; mine: Note | n
 export const readBook = (me: string, lift: string, kg: number): Promise<Book> =>
   asPerson(me, async (db) => {
     if (!(await db.query("select i_reached($1, $2::smallint) as yes", [lift, kg])).rows[0].yes) return { open: false };
-    const { rows } = await db.query(
+    // Two questions, so the first can walk the index and the row rule runs on 200 notes, not on all of them.
+    const shown = (await db.query(
       `select id, signed_as, body, created_at, status, author_id is not distinct from me() as mine from notes
-       where lift = $1 and place_kg = $2 and not lapsed order by created_at desc, id limit 200`, [lift, kg]);
-    return { open: true, notes: rows, mine: rows.find((n) => n.mine) ?? null };
+       where lift = $1 and place_kg = $2 and status = 'shown' and not lapsed order by created_at desc, id limit 200`, [lift, kg])).rows as Note[];
+    const mine = (await db.query(
+      `select id, signed_as, body, created_at, status, true as mine from notes
+       where author_id = me() and lift = $1 and place_kg = $2 and not lapsed`, [lift, kg])).rows[0] as Note | undefined;
+    const notes = mine && !shown.some((n) => n.id === mine.id) ? [...shown, mine].sort((a, b) => +b.created_at - +a.created_at) : shown;
+    return { open: true, notes, mine: mine ?? null };
   });
 
 /** Signs a book. Everyone who has been here will see the note and the name, and so that this person has been here. */

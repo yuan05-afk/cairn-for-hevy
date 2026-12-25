@@ -1,12 +1,20 @@
 /** Everything on this computer: PostgreSQL (4205), a stand-in for Hevy (4201) and the site (4200). */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { makeWorkout, startHevy } from "./hevy.ts";
 import { startPostgres } from "./postgres.ts";
 
+// Windows lets you open "documents" when the folder is "Documents". Next.js then loads React twice
+// and the build fails with "useContext of null". Always work from the name on disk.
+process.chdir(realpathSync.native("."));
+
 const production = process.argv.includes("--production");
+if (production) {
+  const built = spawnSync(process.execPath, ["node_modules/next/dist/bin/next", "build"], { stdio: "inherit" });
+  if (built.status !== 0) process.exit(1);
+}
 mkdirSync(".dev", { recursive: true });
 const keyFile = ".dev/sealing-key";
 if (!existsSync(keyFile)) writeFileSync(keyFile, randomBytes(32).toString("base64"));

@@ -33,6 +33,15 @@ describe("a book", () => {
     await expect(asPerson(b, (db) => db.query("insert into notes (author_id,lift,place_kg,signed_as,body,status) values ($1,'row',100,'B','x','shown')", [a]))).rejects.toThrow(/row-level/);
     await expect(asPerson(b, (db) => db.query("update notes set body = 'x'"))).rejects.toThrow(/permission denied/);
   });
+  it("still finds your own note under hundreds of newer ones", async () => {
+    const a = await at("row", 140); await sign(a, "row", 140, "The old one.");
+    await raw("update notes set created_at = now() - interval '1 year' where author_id = $1", [a]);
+    await raw(`with p as (insert into people (hevy_id) select 'many-' || g from generate_series(1, 230) g returning id)
+      insert into notes (author_id, lift, place_kg, signed_as, body, status) select id, 'row', 140, 'N', 'newer', 'shown' from p`);
+    const b = await readBook(a, "row", 140); if (!b.open) throw new Error("closed");
+    expect(b.mine?.body).toBe("The old one."); expect(b.notes.filter((n) => n.mine)).toHaveLength(1); expect(b.notes).toHaveLength(201);
+    await raw("delete from people where hevy_id like 'many-%'"); await raw("delete from notes where lift = 'row' and place_kg = 140");
+  });
   it("takes one signature each, also when tapped five times", async () => {
     const a = await at("row", 60);
     const tries = await Promise.all(Array.from({ length: 5 }, () => signBook(a, "row", 60, "A", "tap")));
