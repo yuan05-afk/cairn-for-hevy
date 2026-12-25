@@ -6,6 +6,7 @@ import type { Book, Note } from "@/lib/books";
 import type { LetterHere } from "@/lib/mountain";
 import { nickname, placeName, placeSlug, type Lift, type Place as PlaceAt, type Unit } from "@/lib/places";
 import { ask, failed } from "./ask";
+import { Envelope } from "./Scene";
 import { Stone } from "./Stone";
 
 const month = (d: Date | string) => new Date(d).toLocaleDateString("en", { month: "long", year: "numeric" });
@@ -40,7 +41,7 @@ function Letter({ letter, at, onOpened }: { letter: LetterHere; at: string; onOp
   const from = letter.toSelf ? "yourself" : letter.from;
 
   if (!letter.ready) return (
-    <section className="waiting-letter">
+    <section className="waiting-letter"><Envelope />
       <h3>{letter.toSelf ? "You left something for yourself here" : `${letter.from} left something for you here`}</h3>
       <p>It opens when your Hevy log shows {at}. There is no hurry, and it does not go away.</p>
     </section>
@@ -127,10 +128,10 @@ export function Under({ lift, place, unit, been, letters, newcomer, onChange }: 
 
   return (
     <div className="under">
-      <header><h2>{lift.name}, {at.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}</h2>{nick && <p>{nick}</p>}</header>
+      <header><h2>{lift.name}, {at.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}</h2>{nick && nick !== at && <p>{nick}</p>}</header>
       {letters.map((l) => <Letter key={l.id} letter={l} at={spoken} onOpened={onChange} />)}
 
-      {!been ? <section><p>You have not been here yet, so this book is closed.</p></section> : (
+      {!been ? <section className="shut-book"><p>You have not been here yet, so this book is closed.</p></section> : (
         <section className="book">
           {letters.length > 0 && <h3>The book</h3>}
           {problem && <p role="alert" className="problem">{problem} <button type="button" className="text-button" onClick={load}>Open the book again</button></p>}

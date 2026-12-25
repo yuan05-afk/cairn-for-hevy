@@ -46,4 +46,10 @@ To use the real Hevy, copy `.env.example` to `.env.local`, fill in your OAuth ap
 
 ## Made with
 
-Next.js, PostgreSQL. Type: Archivo, Caveat, Kalam and Mansalva, all under the SIL Open Font License.
+Next.js and PostgreSQL.
+
+The plates, stones, book, envelope and wax are our own 3D models. [`art/`](art) holds the Blender scripts that make them and the step that turns the renders into the small files in `public/art`.
+
+Photos, both CC0 from Wikimedia Commons: [Ski](https://commons.wikimedia.org/wiki/File:Ski_(Unsplash).jpg) by Tomo Nogi, and [Cape Town foggy sunset](https://commons.wikimedia.org/wiki/File:Cape_Town_foggy_sunset_(Unsplash).jpg) by David East.
+
+Type: Geologica, Caveat, Kalam and Mansalva, all under the SIL Open Font License.

@@ -3,7 +3,7 @@ import { mountainOf } from "@/lib/mountain";
 import { whoIsHere } from "@/lib/session";
 import { Landing } from "@/ui/Landing";
 import { Mountain } from "@/ui/Mountain";
-import { Top } from "@/ui/Top";
+import { Top } from "@/ui/Scene";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ connect?: string; left?: string }> }) {
   const me = await whoIsHere();

@@ -10,6 +10,8 @@ export const env = {
   /** 32 random bytes, base64. Losing it means losing every sealed letter. */
   get sealingKey() { return read("SEALING_KEY"); },
   get siteUrl() { return read("SITE_URL").replace(/\/$/, ""); },
+  /** False until the site has its own Hevy app. The front page then says so instead of failing. */
+  get canConnect() { return Boolean(process.env.HEVY_CLIENT_ID && process.env.HEVY_CLIENT_SECRET); },
   get hevyClientId() { return read("HEVY_CLIENT_ID"); },
   get hevyClientSecret() { return read("HEVY_CLIENT_SECRET"); },
   get hevyWeb() { return read("HEVY_WEB_URL", "https://hevy.com"); },

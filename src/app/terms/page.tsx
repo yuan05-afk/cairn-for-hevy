@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { env } from "@/lib/env";
-import { Foot } from "@/ui/Landing";
+import { Foot, Sky, TopOut } from "@/ui/Scene";
 
 export const metadata: Metadata = { title: "Terms" };
 
 export default function Terms() {
-  return <><nav className="top"><a href="/" className="wordmark">Cairn</a></nav><main className="page prose">
+  return <><Sky quiet /><TopOut /><main className="page prose">
     <h1>Terms</h1>
     <p>Last changed 26 December 2026.</p>
     <h2>What this is</h2><p>Cairn is a free, independent companion for Hevy. Hevy does not make, run or endorse it. You need a Hevy account and must be 16 or older.</p>

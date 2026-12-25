@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { findLift, LIFTS, placeName, type LiftId, type Unit } from "@/lib/places";
 import { ask, failed } from "./ask";
-import { StoneClosing } from "./Stone";
+import { isLandmark, Plate, shapeOf } from "./Plate";
+import { Sealing } from "./Stone";
 
 const randomLink = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(24)))).replaceAll("+", "-").replaceAll("/", "_");
 export const linkOf = (secret: string) => `${location.origin}/l/${secret}`;
@@ -57,7 +58,7 @@ export function Write({ unit, lift: startLift, kg: startKg }: { unit: Unit; lift
   return (
     <div className="desk" data-state={state}>
       <h1>{state === "sealed" ? "Sealed." : "Leave a letter"}</h1>
-      {state === "sealed" ? <StoneClosing text={f.text} /> : <form onSubmit={sealIt} className="sheet">
+      {state === "sealed" ? <Sealing text={f.text} to={toSelf ? "Me" : f.to} /> : <form onSubmit={sealIt} className="paper-form" data-sealing={state === "sealing" || undefined}>
         <fieldset className="who"><legend>Who is it for?</legend>
           <label><input type="radio" name="who" checked={!toSelf} onChange={() => setToSelf(false)} /> Someone else</label>
           <label><input type="radio" name="who" checked={toSelf} onChange={() => setToSelf(true)} /> Me, when I get there</label>
@@ -70,8 +71,9 @@ export function Write({ unit, lift: startLift, kg: startKg }: { unit: Unit; lift
           <div><label htmlFor={`${ids}to`}>To</label><input id={`${ids}to`} required maxLength={40} autoComplete="off" value={f.to} onChange={set("to")} /></div>
           <div><label htmlFor={`${ids}from`}>From</label><input id={`${ids}from`} required maxLength={40} autoComplete="nickname" value={f.from} onChange={set("from")} /></div>
         </div>}
-        <label htmlFor={`${ids}t`}>Your letter</label>
-        <textarea id={`${ids}t`} className="hand hand-1" rows={7} required maxLength={4000} value={f.text} onChange={set("text")} />
+        <div className="desk-plate" aria-hidden="true"><Plate key={`${liftId}${place.kg}`} s={{ ...shapeOf(1, 7, isLandmark(lift, place)), dx: 0 }} label={at} eager /></div>
+        <div className="paper"><label htmlFor={`${ids}t`}>Your letter</label>
+        <textarea id={`${ids}t`} className="hand hand-1" rows={7} required maxLength={4000} value={f.text} onChange={set("text")} /></div>
         <p className="quiet">{toSelf
           ? <>Once it is sealed you cannot read it either, until your log shows {at.toLowerCase()} on the {lift.name.toLowerCase()}.</>
           : <>You get a link to send. The first person who opens it and connects Hevy is the one it is for. They see the names and the weight at once, and your words only when their log shows the lift. You will not see their training.</>}</p>

@@ -4,10 +4,11 @@ import type { Mountain as M } from "@/lib/mountain";
 import { findLift, LIFTS, nickname, placeFromSlug, placeName, placeSlug, type LiftId, type Unit } from "@/lib/places";
 import type { SyncState } from "@/lib/sync";
 import { ask, failed } from "./ask";
-import { Hills } from "./Hills";
 import { Under } from "./Place";
-import { Plate, shapeOf, isLandmark } from "./Plate";
+import { isLandmark, Plate, seat, shapeOf } from "./Plate";
 import { Range } from "./Range";
+import { Sky } from "./Scene";
+import { Sheet } from "./Sheet";
 
 type Reading = { say: string; act?: "connect" | "again" } | null;
 const AHEAD = 3;
@@ -77,6 +78,7 @@ export function Mountain({ initial, unit, connected, start }: { initial: M; unit
   const at = m.highest[liftId];
   const count = lift.places.length;
   const been = (kg: number) => at !== undefined && kg <= at;
+  const wasThere = (kg: number) => { const h = initial.highest[liftId]; return h !== undefined && kg <= h; };
   const highestIndex = lift.places.findIndex((p) => p.kg === at);
   const openIndex = lift.places.findIndex((p) => p.kg === open);
   const lettersAt = useMemo(() => new Map(lift.places.map((p) => [p.kg, m.letters.filter((l) => l.lift === liftId && l.kg === p.kg)])), [m.letters, lift, liftId]);
@@ -85,14 +87,15 @@ export function Mountain({ initial, unit, connected, start }: { initial: M; unit
   const rows = lift.places.slice(0, shown).map((place, i) => ({ place, i })).reverse();
   const waiting = new Set(m.letters.filter((l) => l.ready && !l.opened).map((l) => l.lift as string));
 
-  // Bring an opened place up to where there is room to read it.
+  // Bring an opened place to where the sheet does not cover it.
   useEffect(() => {
     if (open === null) return;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const t = setTimeout(() => {
-      const row = document.getElementById(`plate-${open}`)?.closest("li");
-      if (row) scrollTo({ top: row.getBoundingClientRect().top + scrollY - 84, behavior: calm ? "instant" : "smooth" });
-    }, 60);
+      const row = document.getElementById(`plate-${open}`)?.closest("li"), pile = row?.parentElement;
+      // Measured from the pile, which holds still while its plates move. The gap under this plate should end up in view.
+      if (row && pile) scrollTo({ top: pile.getBoundingClientRect().top + scrollY + row.offsetTop - pile.offsetTop + row.offsetHeight - (innerWidth >= 960 ? innerHeight * 0.62 : Math.max(innerHeight * 0.36, innerHeight - 704) - 26), behavior: calm ? "instant" : "smooth" });
+    }, 40);
     return () => clearTimeout(t);
   }, [open, liftId]);
 
@@ -101,57 +104,56 @@ export function Mountain({ initial, unit, connected, start }: { initial: M; unit
     setOpen(next); setPicked(true);
     history.pushState(null, "", next === null ? "/" : `/at/${liftId}/${placeSlug(next)}`);
   };
-  const choose = (l: LiftId) => { setLift(l); setPicked(true); setOpen(null); setAll(false); history.replaceState(null, "", "/"); scrollTo({ top: 0, behavior: "instant" }); };
+  const choose = (l: LiftId) => { setLift(l); setPicked(true); setOpen(null); setAll(false); history.replaceState(null, "", "/"); scrollTo({ top: 0, behavior: "smooth" }); };
 
   const ready = m.letters.filter((l) => l.ready && !l.opened);
   const headline = m.places ? `You have been to ${m.places} ${m.places === 1 ? "place" : "places"}.` : !connected || reading?.act === "connect" ? "The mountain is still here." : m.read ? "Your mountain starts here." : "Finding the places you have been.";
   const guide = ready.length ? null
     : !connected || reading ? null
     : !m.places ? "The first place is at the bottom: an empty bar, one finished rep. Until then you can leave a letter for the you who gets there."
-    : !m.signed.length ? "Every plate you have reached has a book under it. Slide one away, read, and sign." : null;
+    : !m.signed.length ? "Tap a plate you have reached. There is a book under it." : null;
+
+  const openPlace = openIndex >= 0 ? lift.places[openIndex]! : null;
+  const shut = () => { const kg = open; if (kg === null) return; toggle(kg); document.getElementById(`plate-${kg}`)?.focus({ preventScroll: true }); };
 
   return (
-    <main className="scene">
-      <Hills />
+    <main className="scene" data-open={openPlace ? true : undefined}>
+      <Sky />
       <header className="statement">
         <h1>{headline}</h1>
         {reading && <p role="status">{reading.say}{" "}
           {reading.act === "connect" && <a className="button small" href="/connect">Connect Hevy</a>}
           {reading.act === "again" && <button type="button" className="text-button" onClick={() => look(true)}>Try again</button>}</p>}
-        {ready.length > 0 && <p>{ready.length === 1 ? `${ready[0]!.toSelf ? "A letter from you" : `A letter from ${ready[0]!.from}`} is ready to open.` : `${ready.length} letters are ready to open.`} <button type="button" className="text-button" onClick={() => { const l = ready[0]!; setLift(l.lift); setPicked(true); setOpen(l.kg); history.pushState(null, "", `/at/${l.lift}/${placeSlug(l.kg)}`); }}>Go to it</button></p>}
+        {ready.length > 0 && <p className="ready">{ready.length === 1 ? `${ready[0]!.toSelf ? "A letter from you" : `A letter from ${ready[0]!.from}`} is ready to open.` : `${ready.length} letters are ready to open.`} <button type="button" className="button small" onClick={() => { const l = ready[0]!; setLift(l.lift); setPicked(true); setOpen(l.kg); history.pushState(null, "", `/at/${l.lift}/${placeSlug(l.kg)}`); }}>Go to it</button></p>}
         {guide && <p>{guide}</p>}
+        {connected && !(reading && !reading.act) && <button type="button" className="button glass small just" onClick={() => look(true)} disabled={checking}>{checking ? "Looking" : "I just lifted"}</button>}
       </header>
 
       <section className="stack" aria-label={`${lift.name}, heaviest at the top`} key={liftId}>
-        <div className="stack-head">
-          <h2>{lift.name}</h2>
-          {connected && <button type="button" className="text-button" onClick={() => look(true)} disabled={checking || Boolean(reading && !reading.act)}>{checking ? "Looking" : "I just lifted"}</button>}
-        </div>
-        {shown < count && <button type="button" className="in-cloud" onClick={() => setAll(true)}>{count - shown} more above</button>}
+        <div className="stack-head"><h2>{lift.name}</h2>{shown < count && <button type="button" className="text-button" onClick={() => setAll(true)}>{count - shown} more above</button>}</div>
         <ol>
           {rows.map(({ place, i }) => {
-            const isOpen = open === place.kg, { h, rx, dx } = shapeOf(i, shown, isLandmark(lift, place));
+            const isOpen = open === place.kg, landmark = isLandmark(lift, place), s = shapeOf(i, shown, landmark);
             const letters = lettersAt.get(place.kg)!, sealed = letters.some((l) => !l.opened);
-            const above = i - Math.max(highestIndex, -1);
             const name = placeName(lift, place, unit), nick = nickname(lift, place);
             return (
-              <li key={place.kg} style={{ "--h": h, "--edge": rx + dx, zIndex: i + 1 } as React.CSSProperties} data-open={isOpen || undefined}>
-                {sealed && !isOpen && <i className="tucked" />}
-                <button type="button" id={`plate-${place.kg}`} className="plate-button" aria-expanded={isOpen} aria-controls={`under-${place.kg}`} onClick={() => toggle(place.kg)}
+              <li key={place.kg} style={{ ...seat(s, i), "--n": Math.max(0, i - shown + 9) } as React.CSSProperties} data-open={isOpen || undefined} data-up={(openIndex >= 0 && i >= openIndex) || undefined}>
+                {isOpen && <img className="under-book" src="/art/book.webp" width={900} height={274} alt="" draggable={false} />}
+                {sealed && <img className="tucked" src="/art/letter-side.webp" width={840} height={153} alt="" draggable={false} />}
+                <button type="button" id={`plate-${place.kg}`} className="plate-button" aria-expanded={isOpen} onClick={() => toggle(place.kg)}
                   aria-label={`${name}${nick ? `, ${nick.toLowerCase()}` : ""}. ${been(place.kg) ? "You have been here." : "Not reached yet."}${sealed ? " A letter is here." : ""}`}>
-                  <Plate lift={lift} place={place} unit={unit} index={i} count={shown} top={i === shown - 1 || i === highestIndex || isOpen || openIndex === i + 1}
-                    fog={been(place.kg) ? 0 : Math.min(0.92, 0.72 + above * 0.05)} note={m.signed.includes(`${liftId}/${place.kg}`) ? "signed" : undefined} />
+                  <Plate s={s} label={name} mist={been(place.kg) ? (wasThere(place.kg) ? undefined : false) : true} eager note={m.signed.includes(`${liftId}/${place.kg}`) ? "signed" : undefined} />
                 </button>
-                {i === highestIndex && open === null && <span className="you-are-here" data-wide={rx + dx > 118 || undefined}>You are here</span>}
-                <div className="drawer" id={`under-${place.kg}`} inert={!isOpen}><div>
-                  {isOpen && <Under lift={lift} place={place} unit={unit} been={been(place.kg)} letters={letters} newcomer={!m.signed.length}
-                    onChange={() => { void ask<SyncState & { mountain: M }>("sync", { now: false }).then((r) => { if (!failed(r)) setM(r.mountain); }); }} />}
-                </div></div>
+                {i === highestIndex && <span className="you-are-here" data-wide={s.r + s.dx > 118 || undefined}>You are here</span>}
               </li>);
           })}
         </ol>
       </section>
-      <Range lift={liftId} highest={m.highest} waiting={waiting} onPick={choose} />
+      <Range lift={liftId} waiting={waiting} onPick={choose} />
+      {openPlace && <Sheet label={`${lift.name}, ${placeName(lift, openPlace, unit)}`} onClose={shut}>
+        <Under key={`${liftId}/${openPlace.kg}`} lift={lift} place={openPlace} unit={unit} been={been(openPlace.kg)} letters={lettersAt.get(openPlace.kg)!} newcomer={!m.signed.length}
+          onChange={() => { void ask<SyncState & { mountain: M }>("sync", { now: false }).then((r) => { if (!failed(r)) setM(r.mountain); }); }} />
+      </Sheet>}
     </main>
   );
 }

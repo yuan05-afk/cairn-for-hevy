@@ -8,9 +8,14 @@ const hevy = async (path: string, body: object) => (await fetch(`http://127.0.0.
 const person = async (name: string, unit: "kg" | "lbs", workouts: object[] = []) => { const username = `${name}-${stamp}`; await hevy("add", { username, unit, workouts }); return username; };
 
 let passed = 0, broken = 0;
+const only = process.argv[3]; // part of a name, to run one step that stands alone
 async function step(name: string, work: () => Promise<void>) {
+  if (only && !name.includes(only)) return;
   try { await work(); passed++; console.log(`ok    ${name}`); } catch (e) { broken++; console.log(`FAIL  ${name}\n      ${(e as Error).message.split("\n").slice(0, 6).join("\n      ")}`); }
 }
+// Steps that share nobody run side by side. The story of the two people is one line of steps, in order.
+const alongside: Promise<void>[] = [];
+const apart = (name: string, work: () => Promise<void>) => { alongside.push(step(name, work)); };
 type Visitor = { page: Page; context: BrowserContext; got: string[]; complaints: string[] };
 async function visitor(b: Browser, options: object = {}): Promise<Visitor> {
   const context = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, ...options });
@@ -38,6 +43,46 @@ const dadName = await person("dad", "kg", [{ weeksAgo: 2, lifts: { bench: [{ wei
 const kidName = await person("kid", "lbs", [{ weeksAgo: 1, lifts: { bench: [{ weight_kg: 52.16, reps: 5 }] } }]);
 const dad = await visitor(b), kid = await visitor(b);
 let link = "";
+
+apart("front page: load the bar and the example letter opens, then closes again", async () => {
+  await Promise.all([{ width: 390, height: 844 }, { width: 1440, height: 900 }].map(async (viewport) => {
+    const v = await visitor(b, { viewport }); await v.page.goto(SITE); await v.page.getByRole("heading", { name: "Weights are places." }).waitFor();
+    const letter = v.page.locator(".unfold"), add = v.page.getByRole("button", { name: "Add plates" }), off = v.page.getByRole("button", { name: "Take plates off" });
+    assert.ok(await off.isDisabled()); assert.equal(await letter.evaluate((e) => getComputedStyle(e).opacity), "0");
+    for (const kg of [40, 60, 80, 100]) { await add.click(); await v.page.getByRole("status").filter({ hasText: kg === 100 ? "It is yours" : /sealed|waiting/ }).waitFor(); }
+    assert.ok(await add.isDisabled()); await v.page.waitForFunction(() => getComputedStyle(document.querySelector(".unfold")!).opacity === "1");
+    await off.click(); await v.page.waitForFunction(() => getComputedStyle(document.querySelector(".unfold")!).opacity === "0");
+    for (const [i, title] of ["Every weight has a book", "Leave a letter for one person", "The rest waits in the mist"].entries()) {
+      await v.page.locator(".chapter").nth(i).evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY + 40, behavior: "instant" })); await v.page.locator(`.story[data-step="${i}"]`).waitFor(); assert.ok(await v.page.getByRole("heading", { name: title }).isVisible());
+    }
+    assert.deepEqual(v.complaints, []); await v.context.close();
+  }));
+});
+apart("the middle of every plate button opens that plate, so touch readers land right", async () => {
+  const v = await visitor(b); await signIn(v.page, "steady-kg"); await headline(v.page).filter({ hasText: "been to" }).waitFor(); await v.page.waitForTimeout(1500);
+  const wrong = await v.page.evaluate(() => [...document.querySelectorAll(".plate-button")].filter((x) => { x.scrollIntoView({ block: "center", behavior: "instant" }); const r = x.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest("button") !== x; }).map((x) => x.id));
+  assert.deepEqual(wrong, []); await v.context.close();
+});
+apart("an open plate is never hidden behind its own book, even the lowest one", async () => {
+  await Promise.all([{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 1440, height: 900 }].map(async (viewport) => {
+    const v = await visitor(b, { viewport }); await signIn(v.page, "beginner");
+    for (const kg of [20, 60]) {
+      await v.page.goto(`${SITE}/at/bench/${kg}`); await v.page.locator(".sheet").waitFor(); await v.page.waitForTimeout(1800);
+      const r = await v.page.evaluate(() => { const p = document.querySelector("li[data-open] .plate-button")!.getBoundingClientRect(), s = document.querySelector(".sheet")!.getBoundingClientRect(); return { top: p.top, bottom: p.bottom, right: p.right, sheetTop: s.top, sheetLeft: s.left, height: innerHeight }; });
+      assert.ok(r.top >= 0 && (viewport.width >= 960 ? r.right <= r.sheetLeft && r.bottom <= r.height - 80 : r.bottom <= r.sheetTop), `${kg} kg at ${viewport.width}: ${JSON.stringify(r)}`);
+    }
+    await v.context.close();
+  }));
+});
+apart("a book closes by its button, by dragging it down, and by switching plates", async () => {
+  const v = await visitor(b); await signIn(v.page, "steady-kg"); await headline(v.page).filter({ hasText: "been to" }).waitFor();
+  await v.page.getByRole("button", { name: /^180 kg/ }).click(); await v.page.getByRole("heading", { name: "Deadlift, 180 kg" }).waitFor(); await v.page.waitForTimeout(900);
+  await v.page.getByRole("button", { name: /^190 kg/ }).click(); await v.page.getByRole("heading", { name: "Deadlift, 190 kg" }).waitFor(); await say(v.page, "this book is closed");
+  await v.page.getByRole("button", { name: "Close the book" }).click(); await v.page.locator(".sheet").waitFor({ state: "detached" });
+  await v.page.getByRole("button", { name: /^180 kg/ }).click(); await v.page.waitForTimeout(900);
+  const g = (await v.page.locator(".grab").boundingBox())!; await v.page.mouse.move(g.x + 100, g.y + 20); await v.page.mouse.down(); await v.page.mouse.move(g.x + 100, g.y + 120, { steps: 4 }); await v.page.mouse.move(g.x + 100, g.y + 260, { steps: 4 }); await v.page.mouse.up();
+  await v.page.locator(".sheet").waitFor({ state: "detached" }); assert.equal(new URL(v.page.url()).pathname, "/"); await v.context.close();
+});
 
 await step("saying no in Hevy comes back kindly", async () => {
   await dad.page.goto(SITE); await dad.page.getByRole("link", { name: "Connect Hevy" }).first().click(); await dad.page.getByRole("link", { name: "Decline" }).click();
@@ -127,11 +172,11 @@ await step("Dad learns of it only when the reader says so", async () => {
   await kid.page.getByRole("button", { name: "Tell Dad I opened it" }).click(); await say(kid.page, "Dad knows you opened it");
   await dad.page.reload(); await say(dad.page, "wanted you to know");
 });
-await step("someone else following the link gets nothing", async () => {
+apart("someone else following the link gets nothing", async () => {
   const other = await visitor(b); await signIn(other.page, await person("other", "kg", [{ weeksAgo: 1, lifts: { bench: [{ weight_kg: 100, reps: 1 }] } }]));
   await other.page.goto(`${SITE}/l/${link}`); await say(other.page, "Someone has picked this up"); await other.context.close();
 });
-await step("a new account finds a mountain, not an empty screen", async () => {
+apart("a new account finds a mountain, not an empty screen", async () => {
   const v = await visitor(b); await signIn(v.page, await person("new", "kg"));
   await v.page.getByRole("heading", { name: "Your mountain starts here." }).waitFor(); await say(v.page, "leave a letter for the you who gets there");
   await shot(v.page, "new"); await v.page.getByRole("button", { name: /^20 kg, the empty bar/ }).click(); await say(v.page, "this book is closed");
@@ -158,7 +203,7 @@ await step("another website cannot act for you", async () => {
   const bad = async (act: string, body: string) => (await fetch(`${SITE}/api/do/${act}`, { method: "POST", headers: { cookie, origin: SITE, "content-type": "application/json" }, body })).status;
   assert.deepEqual([await bad("nope", "{}"), await bad("constructor", "{}"), await bad("open", "[]"), await bad("open", "{"), await bad("open", '{"id":"1 or 1=1"}'), await bad("keeper-note", '{"id":"00000000-0000-4000-8000-000000000001","keep":true}')], [404, 404, 400, 400, 400, 400]);
 });
-await step("forged webhooks are turned away", async () => {
+apart("forged webhooks are turned away", async () => {
   const r = await fetch(`${SITE}/api/hevy`, { method: "POST", headers: { "hevy-signature": "sha256=" + "0".repeat(64) }, body: '{"userId":"x"}' }); assert.equal(r.status, 401);
   assert.equal((await fetch(`${SITE}/api/daily`)).status, 401);
 });
@@ -171,30 +216,33 @@ await step("disconnect and delete, from the page", async () => {
   await dad.page.getByRole("button", { name: "Disconnect and delete" }).click(); await dad.page.getByRole("button", { name: "Yes, delete my data" }).click();
   await say(dad.page, "your Hevy data is deleted here"); await dad.page.goto(`${SITE}/letters`); assert.equal(new URL(dad.page.url()).pathname, "/");
 });
-await step("every page fits narrow, wide and large-text screens", async () => {
+apart("every page fits narrow, wide and large-text screens", async () => {
   const name = await person("sizes", "lbs", [{ weeksAgo: 1, lifts: { deadlift: [{ weight_kg: 182, reps: 1 }], pullUp: [{ reps: 3 }] } }]);
-  for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+  await Promise.all([{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }].map(async (viewport) => {
     const v = await visitor(b, { viewport }); await v.page.goto(SITE); await noSideways(v.page); await signIn(v.page, name); await headline(v.page).filter({ hasText: "been to" }).waitFor();
     for (const path of ["/", "/at/deadlift/180", "/at/pull-up/bodyweight", "/at/deadlift/300", "/letters", "/letters/new", "/you", "/privacy", "/terms", "/nowhere"]) {
       await v.page.goto(SITE + path); await v.page.waitForTimeout(250); await noSideways(v.page).catch((e) => { throw new Error(`${path} at ${viewport.width}: ${e.message}`); });
     }
     assert.deepEqual(v.complaints, []); await v.context.close();
-  }
+  }));
 });
-await step("works by keyboard alone, with motion off", async () => {
+apart("works by keyboard alone, with motion off", async () => {
   const v = await visitor(b, { reducedMotion: "reduce", isMobile: false, hasTouch: false }); await signIn(v.page, "steady-kg"); await headline(v.page).filter({ hasText: "been to" }).waitFor();
   const plate = v.page.getByRole("button", { name: /^180 kg/ }); await plate.focus(); await v.page.keyboard.press("Enter"); assert.equal(await plate.getAttribute("aria-expanded"), "true");
-  await v.page.getByRole("heading", { name: "Deadlift, 180 kg" }).waitFor(); await v.page.keyboard.press("Enter"); assert.equal(await plate.getAttribute("aria-expanded"), "false"); await v.context.close();
+  await v.page.getByRole("heading", { name: "Deadlift, 180 kg" }).waitFor();
+  assert.ok(await v.page.evaluate(() => document.activeElement!.classList.contains("sheet")), "focus goes to the book");
+  await v.page.keyboard.press("Escape"); assert.equal(await plate.getAttribute("aria-expanded"), "false"); assert.ok(await plate.evaluate((e) => e === document.activeElement), "focus comes back to the plate"); await v.context.close();
 });
-await step("'You are here' can be read, for a beginner and a strong lifter, on narrow and wide screens", async () => {
+apart("'You are here' can be read, for a beginner and a strong lifter, on narrow and wide screens", async () => {
   const light = (rgb: string) => { const [r, g, b] = rgb.match(/[\d.]+/g)!.map(Number); return (r! + g! + b!) / 3 > 128; };
-  for (const [who, width] of [["beginner", 320], ["beginner", 390], ["beginner", 1440], ["steady-kg", 320], ["steady-kg", 390], ["steady-kg", 1440]] as const) {
+  await Promise.all(([["beginner", 320], ["beginner", 390], ["beginner", 1440], ["steady-kg", 320], ["steady-kg", 390], ["steady-kg", 1440]] as const).map(async ([who, width]) => {
     const v = await visitor(b, { viewport: { width, height: 844 } }); await signIn(v.page, who); await headline(v.page).filter({ hasText: "been to" }).waitFor();
-    const r = await v.page.evaluate(() => { const l = document.querySelector(".you-are-here")!, a = l.getBoundingClientRect(), n = l.closest("li")!, p = n.querySelector(".plate > path")!.getBoundingClientRect(), t = n.querySelector(".plate-name")!.getBoundingClientRect();
+    const r = await v.page.evaluate(() => { const l = document.querySelector(".you-are-here")!, a = l.getBoundingClientRect(), n = l.closest("li")!, p = n.querySelector(".plate-button")!.getBoundingClientRect(), t = n.querySelector(".plate-name")!.getBoundingClientRect();
       return { on: a.left < p.right - 2, whole: a.right <= p.right + 1, screen: a.right <= innerWidth, overName: a.left < t.right, color: getComputedStyle(l).color }; });
     assert.ok(r.screen && !r.overName && (r.on ? r.whole && light(r.color) : !light(r.color)), `${who} at ${width}: ${JSON.stringify(r)}`); await v.context.close();
-  }
+  }))
 });
+await Promise.all(alongside);
 await step("no errors in either person's browser", async () => { assert.deepEqual([...dad.complaints, ...kid.complaints], []); });
 
 await b.close();

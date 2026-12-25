@@ -4,9 +4,8 @@ import { letterAtLink } from "@/lib/letters";
 import { findPlace, placeName, placeSlug, type Unit } from "@/lib/places";
 import { whoIsHere } from "@/lib/session";
 import { env } from "@/lib/env";
-import { Hills } from "@/ui/Hills";
-import { Foot } from "@/ui/Landing";
 import { PickUp } from "@/ui/Small";
+import { Envelope, Foot, Sky, TopOut } from "@/ui/Scene";
 
 type P = { params: Promise<{ link: string }> };
 const find = cache(async (link: string) => { const me = await whoIsHere(); return { me, letter: /^[A-Za-z0-9_-]{32}$/.test(link) ? await letterAtLink(me?.id ?? null, link) : undefined }; });
@@ -22,7 +21,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   if (!letter) return { title: "Letter", robots };
   const title = `${letter.from_name} left something for ${letter.to_name}`;
   const description = "It is sealed, and opens only from the lift it was left at.";
-  return { title, description, robots, openGraph: { title, description, siteName: "Cairn for Hevy" } };
+  return { title, description, robots, openGraph: { title, description, siteName: "Cairn for Hevy", images: "/opengraph-image.jpg" } };
 }
 
 export default async function LetterLink({ params }: P) {
@@ -31,9 +30,9 @@ export default async function LetterLink({ params }: P) {
   const s = letter && spot(letter.lift, letter.place_kg, me?.unit);
   const there = letter ? `/at/${letter.lift}/${placeSlug(letter.place_kg)}` : "/";
   return (
-    <main className="arrive"><Hills />
-      <p className="wordmark"><a href="/">Cairn</a></p>
-      <div className="arrive-card">
+    <main className="arrive"><Sky /><TopOut><span /></TopOut>
+      <div className="arrive-words">
+        {letter && !letter.taken && <Envelope name={letter.mine || letter.by_me ? undefined : letter.to_name} glow={!letter.by_me} />}
         {!letter ? <><h1>There is no letter here.</h1><p>The person who left it may have taken it back, or part of the link is missing. Ask them to send it again.</p><a className="button" href="/">See what Cairn is</a></>
           : letter.by_me ? <><h1>This one is yours to send.</h1><p>You left it for {letter.to_name} at {s!.at} on the {s!.lift}. Only they can pick it up.</p><a className="button" href="/letters">See your letters</a></>
           : letter.mine ? <><h1>You have this letter.</h1><p>{letter.from_name} left it for you at {s!.at} on the {s!.lift}.</p><a className="button" href={there}>Go to it</a></>

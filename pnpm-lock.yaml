@@ -8,8 +8,8 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/archivo':
-        specifier: ^6.0.0
+      '@fontsource-variable/geologica':
+        specifier: 6.0.0
         version: 6.0.0
       '@fontsource/caveat':
         specifier: ^6.0.0
@@ -270,8 +270,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource-variable/archivo@6.0.0':
-    resolution: {integrity: sha512-dWLt400bTsv722kvSHbtY82TljY6zreUEJijKQtJfbrR3hv9jO/xknO0wrYQegcWAe0Ymf3HGjjJ6cuAb01QyA==}
+  '@fontsource-variable/geologica@6.0.0':
+    resolution: {integrity: sha512-8h3RTU9pvOnfbD7yWXjL1NDbHEx6H2i7bywB58zkA4bZ9QAgGYxKk/SamL27IxFWjrAVAQkCtc0ZuIreN8OEuQ==}
 
   '@fontsource/caveat@6.0.0':
     resolution: {integrity: sha512-F2+7r93mjaowUUAqIDzuvBhBnp58Tfu1HXWZVerpLK+f5qehEAUOVgeZuIqDxPvfQw2gVgDRUFsu016P8G/0zQ==}
@@ -1385,7 +1385,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fontsource-variable/archivo@6.0.0': {}
+  '@fontsource-variable/geologica@6.0.0': {}
 
   '@fontsource/caveat@6.0.0': {}
 

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { env } from "@/lib/env";
-import { Foot } from "@/ui/Landing";
+import { Foot, Sky, TopOut } from "@/ui/Scene";
 
 export const metadata: Metadata = { title: "Privacy" };
 
 export default function Privacy() {
-  return <><nav className="top"><a href="/" className="wordmark">Cairn</a></nav><main className="page prose">
+  return <><Sky quiet /><TopOut /><main className="page prose">
     <h1>Privacy</h1>
     <p>Last changed 26 December 2026. Cairn for Hevy is run by one person. {env.contact && <>Write to <a href={`mailto:${env.contact}`}>{env.contact}</a> about anything on this page.</>}</p>
     <h2>What we get from Hevy, and what we keep</h2>
