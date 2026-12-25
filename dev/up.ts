@@ -57,7 +57,7 @@ createServer(async (req, res) => {
 const extra = existsSync(".env.local") ? readFileSync(".env.local", "utf8") : "";
 const real = process.argv.includes("--real-hevy") && /HEVY_CLIENT_ID=\S/.test(extra);
 const settings = {
-  DATABASE_URL: db.appUrl, SEALING_KEY: readFileSync(keyFile, "utf8").trim(), SITE_URL: site, CRON_SECRET: "dev",
+  DATABASE_URL: process.env.TRY_DATABASE_URL || db.appUrl, SEALING_KEY: readFileSync(keyFile, "utf8").trim(), SITE_URL: site, CRON_SECRET: "dev",
   ...(real ? {} : { HEVY_CLIENT_ID: "cairn-test", HEVY_CLIENT_SECRET: "test-secret", HEVY_WEB_URL: "http://localhost:4201", HEVY_API_URL: "http://localhost:4201", KEEPER_HEVY_IDS: id(1) }),
 };
 const next = spawn(process.execPath, ["node_modules/next/dist/bin/next", production ? "start" : "dev", "-p", "4200"], { stdio: "inherit", env: { ...process.env, ...settings } });

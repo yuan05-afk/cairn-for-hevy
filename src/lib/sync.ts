@@ -5,7 +5,7 @@
  * One runner per person at a time (a lease), and all of us share one request budget.
  */
 import { accessToken } from "./account.ts";
-import { asWorker, type Db } from "./db.ts";
+import { asWorker, workerAtOnce, type Db } from "./db.ts";
 import { eventPage, HevyError, weightUnit, workoutPage, type HevyEvent } from "./hevy.ts";
 import { findLift, NOWHERE } from "./places.ts";
 import { marksOf, placeReached, type HevyWorkout, type Prefs } from "./reach.ts";
@@ -28,8 +28,9 @@ export type SyncState =
 
 type Row = { phase: "import" | "current"; next_page: number; page_count: number | null; started_at: Date; since: Date | null; restarts: number; finished_at: Date | null };
 
-const takeCalls = (n: number): Promise<number> => asWorker(async (db) =>
-  (await db.query("select take_hevy_calls($1, $2, $3) as n", [n, PER_WINDOW, WINDOW_SECONDS])).rows[0].n);
+/** All of us share this one row, so it is taken and let go in a single trip. */
+const takeCalls = async (n: number): Promise<number> =>
+  (await workerAtOnce<{ n: number }>(`select take_hevy_calls(${Math.trunc(n)}, ${PER_WINDOW}, ${WINDOW_SECONDS}) as n`))[0]!.n;
 
 async function save(db: Db, personId: string, workouts: HevyWorkout[], gone: string[], prefs: Prefs) {
   const ids = [...gone, ...workouts.map((w) => w.id)];

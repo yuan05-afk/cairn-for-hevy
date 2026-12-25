@@ -10,6 +10,7 @@ export const maxDuration = 30;
 export async function POST(request: Request) {
   const raw = Buffer.from(await request.arrayBuffer());
   if (raw.length > 10_000) return new Response("too large", { status: 413 });
+  if (!env.canConnect) return new Response("bad signature", { status: 401 }); // no Hevy app yet, so nobody can have signed this
   const expected = "sha256=" + createHmac("sha256", env.hevyClientSecret).update(raw).digest("hex");
   const received = request.headers.get("hevy-signature") ?? "";
   if (received.length !== expected.length || !timingSafeEqual(Buffer.from(received), Buffer.from(expected))) {
