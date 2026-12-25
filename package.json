@@ -16,6 +16,10 @@
     "db:migrate": "tsx scripts/migrate.ts"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource/caveat": "^6.0.0",
+    "@fontsource/kalam": "^6.0.0",
+    "@fontsource/mansalva": "^6.0.0",
     "next": "16.5.3",
     "pg": "8.23.1",
     "react": "19.3.1",

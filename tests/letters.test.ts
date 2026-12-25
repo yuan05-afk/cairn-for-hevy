@@ -142,6 +142,14 @@ describe("bad letters", () => {
     const { id, link } = await send(dad, { text }); await pickUpLetter(ana, link);
     expect((await openLetter(ana, id))!.text).toBe(text);
   });
+  it("sent again after a lost signal is still one letter, and nobody else's id can be claimed", async () => {
+    const [dad, other] = [await person(), await person()];
+    const same = { ...draft, id: randomUUID(), link: "A".repeat(16) + randomUUID().replaceAll("-", "").slice(0, 16) };
+    const got = await Promise.all([1, 2, 3].map(() => leaveLetter(dad, same)));
+    for (const g of got) expect(g).toEqual({ id: same.id, link: same.link });
+    expect(await lettersFromMe(dad)).toHaveLength(1);
+    await expect(leaveLetter(other, { ...same, link: undefined })).rejects.toThrow();
+  });
   it("stops at 20 a day, also when sent all at once", async () => {
     const dad = await person();
     const all = await Promise.all(Array.from({ length: 25 }, () => leaveLetter(dad, draft)));

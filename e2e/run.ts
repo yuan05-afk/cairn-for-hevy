@@ -1,0 +1,193 @@
+/** Two people, two browsers, against the site started by `pnpm dev`. */
+import assert from "node:assert/strict";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+
+const SITE = "http://localhost:4200", stamp = Date.now().toString(36);
+const pictures = process.argv[2];
+const hevy = async (path: string, body: object) => (await fetch(`http://127.0.0.1:4202/${path}`, { method: "POST", body: JSON.stringify(body) })).text();
+const person = async (name: string, unit: "kg" | "lbs", workouts: object[] = []) => { const username = `${name}-${stamp}`; await hevy("add", { username, unit, workouts }); return username; };
+
+let passed = 0, broken = 0;
+async function step(name: string, work: () => Promise<void>) {
+  try { await work(); passed++; console.log(`ok    ${name}`); } catch (e) { broken++; console.log(`FAIL  ${name}\n      ${(e as Error).message.split("\n").slice(0, 6).join("\n      ")}`); }
+}
+type Visitor = { page: Page; context: BrowserContext; got: string[]; complaints: string[] };
+async function visitor(b: Browser, options: object = {}): Promise<Visitor> {
+  const context = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, ...options });
+  const page = await context.newPage(); page.setDefaultTimeout(12_000);
+  const got: string[] = [], complaints: string[] = [];
+  page.on("response", async (r) => { if (r.url().startsWith(SITE) && !/_next\/static/.test(r.url())) got.push(await r.text().catch(() => "")); });
+  page.on("pageerror", (e) => complaints.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) complaints.push(m.text()); });
+  return { page, context, got, complaints };
+}
+async function signIn(p: Page, who: string, from = "/") {
+  await p.goto(SITE + from);
+  await p.getByRole("link", { name: /Connect Hevy/ }).first().click();
+  await p.getByRole("link", { name: who, exact: true }).click();
+  await p.waitForURL((u) => u.origin === SITE);
+}
+const headline = (p: Page) => p.getByRole("heading", { level: 1 });
+const say = async (p: Page, text: RegExp | string) => p.getByText(text).first().waitFor();
+const shot = async (p: Page, name: string) => { if (pictures) { await p.waitForTimeout(1300); await p.screenshot({ path: `${pictures}/${name}.png` }); } };
+const noSideways = async (p: Page) => assert.ok(await p.evaluate(() => { scrollTo(200, scrollY); const x = scrollX; scrollTo(0, scrollY); return x === 0 && document.documentElement.scrollWidth <= innerWidth + 1; }), "page scrolls sideways");
+
+const b = await chromium.launch();
+const SECRET = `You carried me up the stairs once ${stamp}`;
+const dadName = await person("dad", "kg", [{ weeksAgo: 2, lifts: { bench: [{ weight_kg: 100, reps: 3 }], squat: [{ weight_kg: 60, reps: 5 }] } }]);
+const kidName = await person("kid", "lbs", [{ weeksAgo: 1, lifts: { bench: [{ weight_kg: 52.16, reps: 5 }] } }]);
+const dad = await visitor(b), kid = await visitor(b);
+let link = "";
+
+await step("saying no in Hevy comes back kindly", async () => {
+  await dad.page.goto(SITE); await dad.page.getByRole("link", { name: "Connect Hevy" }).first().click(); await dad.page.getByRole("link", { name: "Decline" }).click();
+  await say(dad.page, "nothing was connected");
+});
+await step("a returning link with a made-up state is refused", async () => {
+  await dad.page.goto(`${SITE}/connect/back?code=x&state=y`); await say(dad.page, "Start it once more");
+  assert.ok(!(await dad.context.cookies()).some((c) => c.name === "cairn_session" && c.value));
+});
+await step("first minute: connect and see the places", async () => {
+  await signIn(dad.page, dadName);
+  await dad.page.getByRole("heading", { name: "You have been to 22 places." }).waitFor();
+  await say(dad.page, "Bench press");
+});
+await step("first minute: open a book, be the first, sign it", async () => {
+  await dad.page.getByRole("button", { name: /^95|^90 kg/ }).click();
+  await dad.page.getByRole("heading", { name: "Bench press, 90 kg" }).waitFor();
+  assert.equal(new URL(dad.page.url()).pathname, "/at/bench/90");
+  const empty = await dad.page.getByText("You are the first one here.").isVisible().catch(() => false);
+  if (!empty) await dad.page.getByRole("button", { name: "Sign the book" }).waitFor();
+  await dad.page.getByLabel(/Leave (the first|a) note/).fill(`Eleven years. ${stamp}`);
+  await dad.page.getByLabel("Sign as").fill("Dad");
+  await shot(dad.page, "sign");
+  await dad.page.getByRole("button", { name: "Sign the book" }).click();
+  await dad.page.getByRole("button", { name: "Take my note out" }).waitFor();
+});
+await step("the plate slides back, and the phone's back button works", async () => {
+  await dad.page.goBack(); assert.equal(new URL(dad.page.url()).pathname, "/");
+  await dad.page.locator(".under").waitFor({ state: "detached" });
+});
+await step("first minute: leave a letter and get a link", async () => {
+  await dad.page.getByRole("button", { name: /^60 kg/ }).click();
+  await dad.page.getByRole("link", { name: "Leave a letter here" }).click();
+  await dad.page.getByLabel("To", { exact: true }).fill("Kid"); await dad.page.getByLabel("From", { exact: true }).fill("Dad");
+  await dad.page.getByLabel("Your letter").fill(SECRET);
+  await dad.page.getByRole("button", { name: "Seal the letter" }).click();
+  await dad.page.getByRole("heading", { name: "Sealed." }).waitFor();
+  link = await dad.page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("letter-links")!))[0] as string);
+  assert.match(link, /^[\w-]{32}$/);
+  await shot(dad.page, "sealed");
+});
+await step("the sender cannot read it back", async () => {
+  await dad.page.goto(`${SITE}/letters`); await say(dad.page, "Waiting on the mountain");
+  await dad.page.goto(`${SITE}/l/${link}`); await say(dad.page, "yours to send");
+  assert.ok(!dad.got.some((t) => t.includes(SECRET)), "the text came back to the sender");
+});
+await step("the link greets the right person, in pounds and kilos, before any sign-in", async () => {
+  await kid.page.goto(`${SITE}/l/${link}`);
+  await kid.page.getByRole("heading", { name: "Kid, Dad left something for you." }).waitFor(); await say(kid.page, "60 kg (135 lb)");
+  await shot(kid.page, "arrive");
+});
+await step("connecting from the link comes back to the letter", async () => {
+  await signIn(kid.page, kidName, `/l/${link}`);
+  assert.equal(new URL(kid.page.url()).pathname, `/l/${link}`);
+  await kid.page.getByRole("button", { name: "This is for me" }).click();
+  await kid.page.waitForURL(`${SITE}/at/bench/60`);
+  await say(kid.page, "Dad left something for you here"); await say(kid.page, "log shows 135 lb");
+  await shot(kid.page, "waiting");
+});
+await step("asking the server directly does not open it either", async () => {
+  const answer = await kid.page.evaluate(async () => {
+    const id = (await (await fetch("/api/do/sync", { method: "POST", headers: { "content-type": "application/json" }, body: '{"now":false}' })).json()).mountain.letters[0].id;
+    return (await fetch("/api/do/open", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) })).text();
+  });
+  assert.equal(answer, '{"closed":true}');
+});
+await step("a missed attempt does not open it", async () => {
+  await hevy("lift", { who: kidName, lift: "bench", kg: 61.23, reps: 0, type: "failure" }); await kid.page.waitForTimeout(3200);
+  await kid.page.getByRole("button", { name: "I just lifted" }).click(); await kid.page.getByRole("button", { name: "I just lifted" }).waitFor();
+  await say(kid.page, "Dad left something for you here");
+});
+await step("until the lift is logged, the text was never sent to the browser", async () => {
+  assert.ok(kid.got.length > 5); assert.ok(!kid.got.some((t) => t.includes("carried me")), "leaked");
+  assert.ok(!(await kid.page.content()).includes("carried me"));
+});
+await step("135 lb goes up, Hevy's webhook arrives, the letter opens", async () => {
+  await hevy("lift", { who: kidName, lift: "bench", kg: 61.23, reps: 1, webhook: true }); await kid.page.waitForTimeout(1200);
+  await kid.page.goto(SITE); await say(kid.page, "A letter from Dad is ready to open");
+  await kid.page.getByRole("button", { name: "Go to it" }).click();
+  await kid.page.getByRole("button", { name: "Open the letter from Dad" }).waitFor(); await shot(kid.page, "ready");
+  assert.ok(!kid.got.some((t) => t.includes("carried me")), "sent before it was opened");
+  await kid.page.getByRole("button", { name: "Open the letter from Dad" }).click();
+  await say(kid.page, SECRET); await shot(kid.page, "opened");
+});
+await step("Dad learns of it only when the reader says so", async () => {
+  await dad.page.goto(`${SITE}/letters`); await say(dad.page, "telling you is up to them");
+  await kid.page.getByRole("button", { name: "Tell Dad I opened it" }).click(); await say(kid.page, "Dad knows you opened it");
+  await dad.page.reload(); await say(dad.page, "wanted you to know");
+});
+await step("someone else following the link gets nothing", async () => {
+  const other = await visitor(b); await signIn(other.page, await person("other", "kg", [{ weeksAgo: 1, lifts: { bench: [{ weight_kg: 100, reps: 1 }] } }]));
+  await other.page.goto(`${SITE}/l/${link}`); await say(other.page, "Someone has picked this up"); await other.context.close();
+});
+await step("a new account finds a mountain, not an empty screen", async () => {
+  const v = await visitor(b); await signIn(v.page, await person("new", "kg"));
+  await v.page.getByRole("heading", { name: "Your mountain starts here." }).waitFor(); await say(v.page, "leave a letter for the you who gets there");
+  await shot(v.page, "new"); await v.page.getByRole("button", { name: /^20 kg, the empty bar/ }).click(); await say(v.page, "this book is closed");
+  await v.page.getByRole("link", { name: "Leave a letter here" }).click(); await v.page.getByText("Me, when I get there").click();
+  await v.page.getByLabel("Your letter").fill("You showed up."); await v.page.getByRole("button", { name: "Seal the letter" }).click();
+  await v.page.getByRole("heading", { name: "Sealed." }).waitFor();
+  assert.ok(!v.got.some((t) => t.includes("You showed up"))); assert.deepEqual(v.complaints, []); await v.context.close();
+});
+await step("with no signal nothing written is lost, and sending again is one letter", async () => {
+  await dad.page.goto(`${SITE}/letters/new?lift=squat&at=100`);
+  await dad.page.getByLabel("To", { exact: true }).fill("Sam"); await dad.page.getByLabel("From", { exact: true }).fill("Dad"); await dad.page.getByLabel("Your letter").fill("From the basement gym.");
+  await dad.page.route("**/api/do/leave", async (r) => { await r.fetch(); await r.abort(); }, { times: 1 }); // arrived, but the answer got lost
+  await dad.page.getByRole("button", { name: "Seal the letter" }).click(); await say(dad.page, "No signal just now");
+  assert.equal(await dad.page.getByLabel("Your letter").inputValue(), "From the basement gym.");
+  await dad.page.getByRole("button", { name: "Seal the letter" }).click(); await dad.page.getByRole("heading", { name: "Sealed." }).waitFor();
+  await dad.page.goto(`${SITE}/letters`); assert.equal(await dad.page.getByText("For Sam").count(), 1);
+});
+await step("another website cannot act for you", async () => {
+  const cookie = (await dad.context.cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+  for (const origin of ["https://evil.example", "null", undefined]) {
+    const r = await fetch(`${SITE}/api/do/sign-out`, { method: "POST", headers: { cookie, "content-type": "application/json", ...(origin ? { origin } : {}) }, body: "{}" });
+    assert.equal(r.status, 403);
+  }
+  const bad = async (act: string, body: string) => (await fetch(`${SITE}/api/do/${act}`, { method: "POST", headers: { cookie, origin: SITE, "content-type": "application/json" }, body })).status;
+  assert.deepEqual([await bad("nope", "{}"), await bad("constructor", "{}"), await bad("open", "[]"), await bad("open", "{"), await bad("open", '{"id":"1 or 1=1"}'), await bad("keeper-note", '{"id":"00000000-0000-4000-8000-000000000001","keep":true}')], [404, 404, 400, 400, 400, 400]);
+});
+await step("forged webhooks are turned away", async () => {
+  const r = await fetch(`${SITE}/api/hevy`, { method: "POST", headers: { "hevy-signature": "sha256=" + "0".repeat(64) }, body: '{"userId":"x"}' }); assert.equal(r.status, 401);
+  assert.equal((await fetch(`${SITE}/api/daily`)).status, 401);
+});
+await step("disconnecting in Hevy closes the books and says so", async () => {
+  await hevy("disconnect", { who: kidName }); await kid.page.waitForTimeout(3200); await kid.page.goto(SITE);
+  await kid.page.getByRole("button", { name: "I just lifted" }).click(); await say(kid.page, "Hevy says Cairn is not connected any more"); await kid.page.getByRole("link", { name: "Connect Hevy" }).waitFor();
+});
+await step("disconnect and delete, from the page", async () => {
+  await dad.page.goto(`${SITE}/you`); await shot(dad.page, "you");
+  await dad.page.getByRole("button", { name: "Disconnect and delete" }).click(); await dad.page.getByRole("button", { name: "Yes, delete my data" }).click();
+  await say(dad.page, "your Hevy data is deleted here"); await dad.page.goto(`${SITE}/letters`); assert.equal(new URL(dad.page.url()).pathname, "/");
+});
+await step("every page fits narrow, wide and large-text screens", async () => {
+  const name = await person("sizes", "lbs", [{ weeksAgo: 1, lifts: { deadlift: [{ weight_kg: 182, reps: 1 }], pullUp: [{ reps: 3 }] } }]);
+  for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
+    const v = await visitor(b, { viewport }); await v.page.goto(SITE); await noSideways(v.page); await signIn(v.page, name); await headline(v.page).filter({ hasText: "been to" }).waitFor();
+    for (const path of ["/", "/at/deadlift/180", "/at/pull-up/bodyweight", "/at/deadlift/300", "/letters", "/letters/new", "/you", "/privacy", "/terms", "/nowhere"]) {
+      await v.page.goto(SITE + path); await v.page.waitForTimeout(250); await noSideways(v.page).catch((e) => { throw new Error(`${path} at ${viewport.width}: ${e.message}`); });
+    }
+    assert.deepEqual(v.complaints, []); await v.context.close();
+  }
+});
+await step("works by keyboard alone, with motion off", async () => {
+  const v = await visitor(b, { reducedMotion: "reduce", isMobile: false, hasTouch: false }); await signIn(v.page, "steady-kg"); await headline(v.page).filter({ hasText: "been to" }).waitFor();
+  const plate = v.page.getByRole("button", { name: /^180 kg/ }); await plate.focus(); await v.page.keyboard.press("Enter"); assert.equal(await plate.getAttribute("aria-expanded"), "true");
+  await v.page.getByRole("heading", { name: "Deadlift, 180 kg" }).waitFor(); await v.page.keyboard.press("Enter"); assert.equal(await plate.getAttribute("aria-expanded"), "false"); await v.context.close();
+});
+await step("no errors in either person's browser", async () => { assert.deepEqual([...dad.complaints, ...kid.complaints], []); });
+
+await b.close();
+console.log(`\n${passed} passed, ${broken} failed`);
+process.exit(broken ? 1 : 0);

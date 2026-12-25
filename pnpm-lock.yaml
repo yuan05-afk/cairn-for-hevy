@@ -8,6 +8,18 @@ importers:
 
   .:
     dependencies:
+      '@fontsource-variable/archivo':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/caveat':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/kalam':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/mansalva':
+        specifier: ^6.0.0
+        version: 6.0.0
       next:
         specifier: 16.5.3
         version: 16.5.3(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -257,6 +269,18 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/archivo@6.0.0':
+    resolution: {integrity: sha512-dWLt400bTsv722kvSHbtY82TljY6zreUEJijKQtJfbrR3hv9jO/xknO0wrYQegcWAe0Ymf3HGjjJ6cuAb01QyA==}
+
+  '@fontsource/caveat@6.0.0':
+    resolution: {integrity: sha512-F2+7r93mjaowUUAqIDzuvBhBnp58Tfu1HXWZVerpLK+f5qehEAUOVgeZuIqDxPvfQw2gVgDRUFsu016P8G/0zQ==}
+
+  '@fontsource/kalam@6.0.0':
+    resolution: {integrity: sha512-qV6+Zc2RP8VnBJzlouNwpksFGiatWH66DVt7Vi0jdHjKPt+xi0UfgBGI02e6TkQ9CeWJ/UIrTkQxpbOzc8TI/Q==}
+
+  '@fontsource/mansalva@6.0.0':
+    resolution: {integrity: sha512-sfd3OD3gn4rRPpzDfZmk9+mSmg69yZbDpZ8IJssSxr/fIzqddk5GQbMS8HFdUKLzdRFc83QFNSTtDyc6HtcBRw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1360,6 +1384,14 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource-variable/archivo@6.0.0': {}
+
+  '@fontsource/caveat@6.0.0': {}
+
+  '@fontsource/kalam@6.0.0': {}
+
+  '@fontsource/mansalva@6.0.0': {}
 
   '@img/colour@1.1.0':
     optional: true

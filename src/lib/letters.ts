@@ -4,10 +4,16 @@ import { findPlace } from "./places.ts";
 import { hashToken, newToken, seal, unseal } from "./seal.ts";
 import { cleanLine, cleanText } from "./words.ts";
 
-export type LetterDraft = { lift: string; kg: number; toSelf: boolean; from: string; to: string; text: string };
+export type LetterDraft = {
+  lift: string; kg: number; toSelf: boolean; from: string; to: string; text: string;
+  /** Made by the sender's browser, so sending again after a lost signal is the same letter, not a second one. */
+  id?: string; link?: string;
+};
 export type Problem = { problem: string };
 
 export const LETTER_MAX = 4000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LINK = /^[A-Za-z0-9_-]{32}$/;
 const forLetter = (id: string) => `letter:${id}`;
 
 /** Seals a letter. Returns the secret for its link, or none for a letter to yourself. */
@@ -22,8 +28,8 @@ export async function leaveLetter(me: string, draft: LetterDraft): Promise<{ id:
   if (!to || to.length > 40) return { problem: "Write who it is for, in 40 characters or fewer." };
   if (!from || from.length > 40) return { problem: "Write who it is from, in 40 characters or fewer." };
 
-  const id = randomUUID();
-  const link = draft.toSelf ? null : newToken();
+  const id = draft.id && UUID.test(draft.id) ? draft.id.toLowerCase() : randomUUID();
+  const link = draft.toSelf ? null : draft.link && LINK.test(draft.link) ? draft.link : newToken();
   try {
     await asPerson(me, (db) =>
       db.query("select seal_letter($1, $2, $3::smallint, $4, $5, $6, $7, $8)", [
@@ -31,6 +37,7 @@ export async function leaveLetter(me: string, draft: LetterDraft): Promise<{ id:
       ]));
   } catch (e) {
     if (sqlState(e) === "CA001") return { problem: "That is 20 letters in a day. The mountain will still be here tomorrow." };
+    if (sqlState(e) === "23505" && (await lettersFromMe(me)).some((l) => l.id === id)) return { id, link };
     if (sqlState(e) === "CA002") return { problem: "You have already been here. Leave it somewhere you have not reached yet." };
     throw e;
   }
