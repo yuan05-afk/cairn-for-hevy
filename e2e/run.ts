@@ -11,7 +11,7 @@ let passed = 0, broken = 0;
 const only = process.argv[3]; // part of a name, to run one step that stands alone
 async function step(name: string, work: () => Promise<void>) {
   if (only && !name.includes(only)) return;
-  try { await work(); passed++; console.log(`ok    ${name}`); } catch (e) { broken++; console.log(`FAIL  ${name}\n      ${(e as Error).message.split("\n").slice(0, 6).join("\n      ")}`); }
+  try { await work(); passed++; console.log(`ok    ${name}`); } catch (e) { broken++; console.log(`FAIL  ${name}\n      ${(e as Error).message.split("\n").slice(0, only ? 40 : 6).join("\n      ")}`); }
 }
 // Steps that share nobody run side by side. The story of the two people is one line of steps, in order.
 const alongside: Promise<void>[] = [];
@@ -19,6 +19,7 @@ const apart = (name: string, work: () => Promise<void>) => { alongside.push(step
 type Visitor = { page: Page; context: BrowserContext; got: string[]; complaints: string[] };
 async function visitor(b: Browser, options: object = {}): Promise<Visitor> {
   const context = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, ...options });
+  await context.addInitScript("globalThis.__name = (f) => f"); // tsx names inner functions, and the browser does not know how
   const page = await context.newPage(); page.setDefaultTimeout(12_000);
   const got: string[] = [], complaints: string[] = [];
   page.on("response", async (r) => { if (r.url().startsWith(SITE) && !/_next\/static/.test(r.url())) got.push(await r.text().catch(() => "")); });
@@ -44,19 +45,34 @@ const kidName = await person("kid", "lbs", [{ weeksAgo: 1, lifts: { bench: [{ we
 const dad = await visitor(b), kid = await visitor(b);
 let link = "";
 
-apart("front page: load the bar and the example letter opens, then closes again", async () => {
-  await Promise.all([{ width: 390, height: 844 }, { width: 1440, height: 900 }].map(async (viewport) => {
-    const v = await visitor(b, { viewport }); await v.page.goto(SITE); await v.page.getByRole("heading", { name: "Weights are places." }).waitFor();
+apart("front page: the example letter opens at 100 kg, and no words ever collide while scrolling", async () => {
+  const bumps: string[] = [];
+  await Promise.all([{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }].map(async (viewport) => {
+    const v = await visitor(b, { viewport, deviceScaleFactor: 1 }); await v.page.goto(SITE); await v.page.getByRole("heading", { name: "Weights are places." }).waitFor();
     const letter = v.page.locator(".unfold"), add = v.page.getByRole("button", { name: "Add plates" }), off = v.page.getByRole("button", { name: "Take plates off" });
     assert.ok(await off.isDisabled()); assert.equal(await letter.evaluate((e) => getComputedStyle(e).opacity), "0");
     for (const kg of [40, 60, 80, 100]) { await add.click(); await v.page.getByRole("status").filter({ hasText: kg === 100 ? "It is yours" : /sealed|waiting/ }).waitFor(); }
     assert.ok(await add.isDisabled()); await v.page.waitForFunction(() => getComputedStyle(document.querySelector(".unfold")!).opacity === "1");
     await off.click(); await v.page.waitForFunction(() => getComputedStyle(document.querySelector(".unfold")!).opacity === "0");
-    for (const [i, title] of ["Every weight has a book", "Leave a letter for one person", "The rest waits in the mist"].entries()) {
-      await v.page.locator(".chapter").nth(i).evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY + 40, behavior: "instant" })); await v.page.locator(`.story[data-step="${i}"]`).waitFor(); assert.ok(await v.page.getByRole("heading", { name: title }).isVisible());
+    // Scroll the whole scene in small steps. No two texts may ever touch, and no words may cross the plates.
+    const seen = new Set<string>(), clash: string[] = [];
+    for (let y = 0; y <= 3.2; y += 0.1) {
+      await v.page.evaluate((to) => scrollTo({ top: to * innerHeight, behavior: "instant" }), y); await v.page.waitForTimeout(420);
+      const now = await v.page.evaluate(() => {
+        const box = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom }; };
+        const texts = [...document.querySelectorAll(".chapter, .hero-words")].filter((e) => { const c = getComputedStyle(e), h = e.querySelector("h1 span"); return c.visibility !== "hidden" && +(h ? getComputedStyle(h).opacity : c.opacity) > 0.04; });
+        const plates = [...document.querySelectorAll(".stage .layer, .top-stones")].map((e) => { const p = e.querySelector(".plate"), r = (p ?? e).getBoundingClientRect(), w = p ? parseFloat(getComputedStyle(e).getPropertyValue("--r")) / 186.67 : 1, m = (r.left + r.right) / 2; return { l: m - (r.width / 2) * w, r: m + (r.width / 2) * w, t: r.top + (p ? r.height * 0.22 : 0), b: r.bottom }; });
+        const parts = texts.flatMap((e) => [...e.querySelectorAll(".chapter > *, h1 span, .hero-words > p, .button")].map((n) => ({ from: e, shown: +getComputedStyle(n.closest(".hero-words > :not(h1)") ?? n).opacity > 0.04, name: n.textContent!, ...box(n) }))).filter((x) => x.shown);
+        const hit = (x: { l: number; r: number; t: number; b: number }, y2: typeof x) => x.l < y2.r - 1 && y2.l < x.r - 1 && x.t < y2.b - 1 && y2.t < x.b - 1;
+        return { full: texts.filter((e) => +getComputedStyle(e).opacity > 0.98).map((e) => e.querySelector("h1, h2")!.textContent!), clash: [...parts.flatMap((x) => parts.filter((o) => o.from !== x.from && hit(x, o)).map((o) => `${x.name} / ${o.name}`)), ...parts.filter((x) => plates.some((p) => hit(x, p))).map((x) => `${x.name} / plates`)] };
+      });
+      now.full.forEach((t) => seen.add(t)); now.clash.forEach((c) => clash.push(`${y.toFixed(1)}: ${c}`));
     }
+    if (clash.length) bumps.push(`at ${viewport.width}: ${clash.join("; ")}`);
+    for (const title of ["Weights are places.", "Every weight has a book", "Leave a letter for one person", "The rest waits in the mist"]) assert.ok(seen.has(title), `never fully shown at ${viewport.width}: ${title}`);
     assert.deepEqual(v.complaints, []); await v.context.close();
-  }));
+  }));  assert.deepEqual(bumps, []);
+
 });
 apart("the middle of every plate button opens that plate, so touch readers land right", async () => {
   const v = await visitor(b); await signIn(v.page, "steady-kg"); await headline(v.page).filter({ hasText: "been to" }).waitFor(); await v.page.waitForTimeout(1500);

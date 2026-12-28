@@ -52,4 +52,4 @@ The plates, stones, book, envelope and wax are our own 3D models. [`art/`](art) 
 
 Photos, both CC0 from Wikimedia Commons: [Ski](https://commons.wikimedia.org/wiki/File:Ski_(Unsplash).jpg) by Tomo Nogi, and [Cape Town foggy sunset](https://commons.wikimedia.org/wiki/File:Cape_Town_foggy_sunset_(Unsplash).jpg) by David East.
 
-Type: Geologica, Caveat, Kalam and Mansalva, all under the SIL Open Font License.
+Type: Mona Sans, Caveat, Kalam and Mansalva, all under the SIL Open Font License.

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/geologica/index.css";
+import "@fontsource-variable/mona-sans/wdth.css";
 import "@fontsource/caveat/500.css";
 import "@fontsource/kalam/400.css";
 import "@fontsource/mansalva/400.css";

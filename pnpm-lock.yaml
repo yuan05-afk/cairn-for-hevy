@@ -8,9 +8,9 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/geologica':
-        specifier: 6.0.0
-        version: 6.0.0
+      '@fontsource-variable/mona-sans':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/caveat':
         specifier: ^6.0.0
         version: 6.0.0
@@ -270,8 +270,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource-variable/geologica@6.0.0':
-    resolution: {integrity: sha512-8h3RTU9pvOnfbD7yWXjL1NDbHEx6H2i7bywB58zkA4bZ9QAgGYxKk/SamL27IxFWjrAVAQkCtc0ZuIreN8OEuQ==}
+  '@fontsource-variable/mona-sans@6.0.1':
+    resolution: {integrity: sha512-hYYj+Dg5VX/gN7OEiTF6c8zpXCpZwbE3GyNQmvFQLCklv4TkeqW7G29jyZ1vS9cE8f39Ff1Wt5U4RhCCerQkug==}
 
   '@fontsource/caveat@6.0.0':
     resolution: {integrity: sha512-F2+7r93mjaowUUAqIDzuvBhBnp58Tfu1HXWZVerpLK+f5qehEAUOVgeZuIqDxPvfQw2gVgDRUFsu016P8G/0zQ==}
@@ -1385,7 +1385,7 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fontsource-variable/geologica@6.0.0': {}
+  '@fontsource-variable/mona-sans@6.0.1': {}
 
   '@fontsource/caveat@6.0.0': {}
 

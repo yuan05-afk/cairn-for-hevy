@@ -6,13 +6,13 @@ import { Plate, seat, shape } from "./Plate";
 import { Envelope } from "./Scene";
 
 /** Settles into place the first time it is scrolled to. */
-export function Rise({ children, delay = 0, className = "", as: Tag = "div" }: { children: React.ReactNode; delay?: number; className?: string; as?: "div" | "li" }) {
+export function Rise({ children, delay = 0, className = "", from, as: Tag = "div" }: { children: React.ReactNode; delay?: number; className?: string; from?: "left" | "right"; as?: "div" | "li" }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     const io = new IntersectionObserver(([e]) => { if (e!.isIntersecting) { ref.current!.dataset.seen = ""; io.disconnect(); } }, { rootMargin: "0px 0px -10% 0px" });
     io.observe(ref.current!); return () => io.disconnect();
   }, []);
-  return <Tag ref={ref as never} className={`rise ${className}`} style={{ "--delay": `${delay}ms` } as React.CSSProperties}>{children}</Tag>;
+  return <Tag ref={ref as never} className={`rise ${className}`} data-from={from} style={{ "--delay": `${delay}ms` } as React.CSSProperties}>{children}</Tag>;
 }
 
 const STOPS = [20, 40, 60, 80, 100];
@@ -23,52 +23,91 @@ export function LoadTheBar() {
   const kg = STOPS[at]!, there = kg === 100;
   return (
     <section className="try band" id="try" data-there={there || undefined}>
-      <Rise><h2>Go on, load the bar</h2></Rise>
-      <Rise className="try-bar"><Bar kg={kg} /></Rise>
-      <div className="stepper">
-        <button type="button" aria-label="Take plates off" disabled={at === 0} onClick={() => setAt(at - 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
-        <output aria-live="polite"><b key={kg}>{kg}</b> kg</output>
-        <button type="button" aria-label="Add plates" disabled={there} onClick={() => setAt(at + 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg></button>
-      </div>
-      <p className="lead" role="status">{SAY[kg]}</p>
-      <div className="try-letter">
-        <Envelope wax={!there} />
-        <div className="unfold" inert={!there}><p className="hand hand-1">If you are reading this, you did it. I knew before you did.</p><p className="hand hand-1">Mika</p></div>
-      </div>
-      <p className="quiet">An example. Real letters open only from a lift in your Hevy log.</p>
+      <Rise className="try-title"><h2>Go on, load the bar</h2></Rise>
+      <Rise className="try-lift" from="left">
+        <Bar kg={kg} />
+        <div className="stepper">
+          <button type="button" aria-label="Take plates off" disabled={at === 0} onClick={() => setAt(at - 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+          <output aria-live="polite"><b key={kg}>{kg}</b> kg</output>
+          <button type="button" aria-label="Add plates" disabled={there} onClick={() => setAt(at + 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg></button>
+        </div>
+        <p className="lead" role="status">{SAY[kg]}</p>
+      </Rise>
+      <Rise className="try-side" from="right">
+        <div className="try-letter">
+          <Envelope wax={!there} />
+          <div className="unfold" inert={!there}><p className="hand hand-1">If you are reading this, you did it. I knew before you did.</p><p className="hand hand-1">Mika</p></div>
+        </div>
+        <p className="quiet">An example. Real letters open only from a lift in your Hevy log.</p>
+      </Rise>
     </section>
   );
 }
 
-const STEPS = [
+const CHAPTERS = [
   ["Every weight has a book", "Mountains keep one at the top. Your Hevy log shows you were there, so it opens. Read what people wrote, then sign."],
   ["Leave a letter for one person", "They get a link that says who left it, and where. Your words stay sealed until their log shows the lift. You can write to yourself, too."],
   ["The rest waits in the mist", "No ranking, no streaks, no reminder to go heavier. It clears when you get there."],
 ] as const;
-const PILE = [shape("block", 0), shape("iron", 1, 6), shape("rubber", 2, -5), shape("block", 3, 3), shape("rubber", 4, -5), shape("iron", 5, 4), shape("block", 6, 0)];
-const NAMES = ["20 kg", "30 kg", "40 kg", "60 kg", "80 kg", "90 kg", "100 kg"];
+const PILE = [[shape("block", 0), "20 kg"], [shape("iron", 1, 6), "40 kg"], [shape("block", 2, -5), "60 kg"], [shape("iron", 3, 5), "70 kg"], [shape("rubber", 4, -4), "80 kg"], [shape("iron", 5, 4), "90 kg"], [shape("block", 6, -1), "100 kg"]] as const;
+/** The plate the book lies under, and the first one the mist takes. */
+const BOOK = 2, MIST = 4;
 
-/** One cairn, held still while the page scrolls past it. */
-export function Story() {
-  const [step, setStep] = useState(0);
-  const marks = useRef<(HTMLElement | null)[]>([]);
+const part = (p: number, from: number, to: number) => { const x = Math.min(1, Math.max(0, (p - from) / (to - from))); return x * x * (3 - 2 * x); };
+/** Where everything is after scrolling `p` screens. Side by side, one text may arrive while the other leaves. In one column (`apart`) it waits its turn. */
+const at = (p: number, apart: boolean): Record<string, number> => {
+  const wait = apart ? 0.12 : -0.08;
+  return {
+    "--gone": part(p, 0.02, 0.5), "--rise": part(p, 0.12, 0.95),
+    "--in0": part(p, 0.5, 0.85), "--out0": part(p, 1.4, 1.65), "--in1": part(p, 1.53 + wait, 1.85 + wait), "--out1": part(p, 2.4, 2.65), "--in2": part(p, 2.53 + wait, 2.85 + wait),
+    "--book": part(p, 0.6, 1) - part(p, 1.35, 1.65), "--letter": part(p, 1.5, 2) - part(p, 2.35, 2.7), "--mist": part(p, 2.45, 3),
+  };
+};
+
+/** One cairn from the first word to the last. Scrolling moves the camera, and the words come and go beside it. */
+export function Journey({ sky, top, message }: { sky: React.ReactNode; top: React.ReactNode; message?: string }) {
+  const ref = useRef<HTMLElement>(null);
   useEffect(() => {
-    const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) setStep(marks.current.indexOf(e.target as HTMLElement)); }, { rootMargin: "-50% 0px -50% 0px" });
-    marks.current.forEach((m) => m && io.observe(m)); return () => io.disconnect();
+    const el = ref.current!, calm = matchMedia("(prefers-reduced-motion: reduce)"), wide = matchMedia("(min-width: 40rem) and (min-aspect-ratio: 1/1)");
+    let now = -1, frame = 0;
+    const draw = () => {
+      const want = Math.max(0, -el.getBoundingClientRect().top / innerHeight);
+      // Follow the finger with a little weight, like something heavy being moved.
+      now = now < 0 || calm.matches || Math.abs(want - now) < 0.0008 ? want : now + (want - now) * 0.16;
+      for (const [k, v] of Object.entries(at(now, !wide.matches))) el.style.setProperty(k, v.toFixed(4));
+      el.toggleAttribute("data-gone", now > 0.5);
+      frame = now === want ? 0 : requestAnimationFrame(draw);
+    };
+    const wake = () => { if (!frame) frame = requestAnimationFrame(draw); };
+    draw(); addEventListener("scroll", wake, { passive: true }); addEventListener("resize", wake);
+    return () => { cancelAnimationFrame(frame); removeEventListener("scroll", wake); removeEventListener("resize", wake); };
   }, []);
   return (
-    <section className="story" id="how" data-step={step}>
-      <div className="stage" aria-hidden="true">
-        <div className="pile">
-          {PILE.map((s, i) => (
-            <div key={i} className="layer" data-up={(step === 0 && i >= 3) || undefined} style={{ ...seat(s, i), "--n": i } as React.CSSProperties}>
-              {i === 3 && <img className="under-book" src="/art/book.webp" width={900} height={274} alt="" draggable={false} loading="lazy" />}
-              {i === 4 && <img className="tucked" src="/art/letter-side.webp" width={840} height={153} alt="" draggable={false} loading="lazy" />}
-              <Plate s={s} label={NAMES[i]} mist={step === 2 && i >= 4} />
+    <section className="journey" ref={ref}>
+      <div className="stage">
+        {sky}
+        <i className="veil" aria-hidden="true" />
+        {top}
+        <div className="hero-words">
+          {message && <p role="status" className="message">{message}</p>}
+          <h1><span>Weights</span> <span>are places.</span></h1>
+          <p>Leave something at one. Only someone who lifts it can pick it up.</p>
+          <div className="row"><a className="button" href="/connect">Connect Hevy</a><a className="button glass" href="#try">Load the bar</a></div>
+        </div>
+        <div className="sent" aria-hidden="true"><Envelope /></div>
+        <div className="pile" aria-hidden="true">
+          <img className="top-stones" src="/art/stones.webp" width={700} height={560} alt="" draggable={false} />
+          {PILE.map(([s, name], i) => (
+            <div key={name} className="layer" data-up={i >= BOOK || undefined} style={{ ...seat(s, i), "--n": i, "--k": PILE.length - 1 - i } as React.CSSProperties}>
+              {i === BOOK && <img className="under-book" src="/art/book.webp" width={900} height={274} alt="" draggable={false} />}
+              {i === MIST && <img className="tucked" src="/art/letter-side.webp" width={840} height={153} alt="" draggable={false} />}
+              <Plate s={s} label={name} mist={i >= MIST ? false : undefined} eager />
             </div>)).reverse()}
         </div>
+        <i className="hero-mist" aria-hidden="true" />
+        {CHAPTERS.map(([title, text], i) => <div key={title} className="chapter" data-side={i % 2 ? "right" : "left"} style={{ "--in": `var(--in${i})`, "--out": `var(--out${i}, 0)` } as React.CSSProperties}><h2>{title}</h2><p className="lead">{text}</p></div>)}
       </div>
-      {STEPS.map(([title, text], i) => <div key={title} className="chapter" ref={(el) => { marks.current[i] = el; }} data-on={step === i || undefined}><div><h2>{title}</h2><p className="lead">{text}</p></div></div>)}
+      <i id="how" />
     </section>
   );
 }

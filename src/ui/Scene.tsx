@@ -20,7 +20,7 @@ export const Top = ({ here }: { here?: "letters" | "you" }) => (
   </nav>
 );
 export const TopOut = ({ children, how = "/#how" }: { children?: React.ReactNode; how?: string }) => (
-  <nav className="top" aria-label="Cairn"><a href={how}>How it works</a><a href="/" className="wordmark"><Mark />Cairn</a>{children ?? <a href="/connect">Connect Hevy</a>}</nav>
+  <nav className="top" aria-label="Cairn"><a href={how}>How it works</a><a href="/" className="wordmark"><Mark />Cairn</a>{children ?? <a href="/connect">Connect<span> Hevy</span></a>}</nav>
 );
 
 export const Foot = ({ contact }: { contact: string }) => (
