@@ -11,15 +11,15 @@ importers:
       '@fontsource-variable/mona-sans':
         specifier: ^6.0.1
         version: 6.0.1
-      '@fontsource/caveat':
+      '@fontsource/homemade-apple':
         specifier: ^6.0.0
         version: 6.0.0
-      '@fontsource/kalam':
+      '@fontsource/la-belle-aurore':
         specifier: ^6.0.0
         version: 6.0.0
-      '@fontsource/mansalva':
-        specifier: ^6.0.0
-        version: 6.0.0
+      '@fontsource/square-peg':
+        specifier: ^6.0.1
+        version: 6.0.1
       next:
         specifier: 16.5.3
         version: 16.5.3(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -273,14 +273,14 @@ packages:
   '@fontsource-variable/mona-sans@6.0.1':
     resolution: {integrity: sha512-hYYj+Dg5VX/gN7OEiTF6c8zpXCpZwbE3GyNQmvFQLCklv4TkeqW7G29jyZ1vS9cE8f39Ff1Wt5U4RhCCerQkug==}
 
-  '@fontsource/caveat@6.0.0':
-    resolution: {integrity: sha512-F2+7r93mjaowUUAqIDzuvBhBnp58Tfu1HXWZVerpLK+f5qehEAUOVgeZuIqDxPvfQw2gVgDRUFsu016P8G/0zQ==}
+  '@fontsource/homemade-apple@6.0.0':
+    resolution: {integrity: sha512-3ICRn5sbEXNhVmEgwilg2S1awWwOW2sc9s0Rp1/BSkrIO7fMQvwvSmCFfjoFf1rGsRgMdvHGhY+M9CbElCejoQ==}
 
-  '@fontsource/kalam@6.0.0':
-    resolution: {integrity: sha512-qV6+Zc2RP8VnBJzlouNwpksFGiatWH66DVt7Vi0jdHjKPt+xi0UfgBGI02e6TkQ9CeWJ/UIrTkQxpbOzc8TI/Q==}
+  '@fontsource/la-belle-aurore@6.0.0':
+    resolution: {integrity: sha512-TFJOFs0xXoXS1Hda3gOQ5TFcFv7bawnDUkS/KYQ3yRKBgFux9OkBGdywk0XzwHKi+WMaOsWazQrpq6Zlv/1ZEA==}
 
-  '@fontsource/mansalva@6.0.0':
-    resolution: {integrity: sha512-sfd3OD3gn4rRPpzDfZmk9+mSmg69yZbDpZ8IJssSxr/fIzqddk5GQbMS8HFdUKLzdRFc83QFNSTtDyc6HtcBRw==}
+  '@fontsource/square-peg@6.0.1':
+    resolution: {integrity: sha512-o4GcgSviq64BXjGbQ+n6xfDSXMBXwA5S0e0UBAbdxC+VDIe9TWt30tKVvr3gqdp+MCtiYzGZLiJveC68FSI+yA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1387,11 +1387,11 @@ snapshots:
 
   '@fontsource-variable/mona-sans@6.0.1': {}
 
-  '@fontsource/caveat@6.0.0': {}
+  '@fontsource/homemade-apple@6.0.0': {}
 
-  '@fontsource/kalam@6.0.0': {}
+  '@fontsource/la-belle-aurore@6.0.0': {}
 
-  '@fontsource/mansalva@6.0.0': {}
+  '@fontsource/square-peg@6.0.1': {}
 
   '@img/colour@1.1.0':
     optional: true

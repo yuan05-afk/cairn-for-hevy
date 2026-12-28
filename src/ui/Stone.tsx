@@ -1,17 +1,12 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
-import { Envelope } from "./Scene";
+import { Opening } from "./Opening";
 
-/** Seen by the writer: the page slides into its envelope and the wax goes on. Then the words leave this device's screen for good. */
+/** Seen by the writer: the page goes down into its envelope, the flap closes and the wax goes on. Then the words leave this device's screen for good. */
 export function Sealing({ text, to }: { text: string; to: string }) {
-  const [closed, setClosed] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setClosed(true), 1500); return () => clearTimeout(t); }, []);
-  return (
-    <div className="sealing">
-      <div className="sealing-page" aria-hidden="true"><p className="hand hand-1">{closed ? "" : text}</p></div>
-      <Envelope name={to} />
-    </div>
-  );
+  const [step, setStep] = useState<"open" | "closing" | "gone">("open");
+  useEffect(() => { const t = [setTimeout(() => setStep("closing"), 900), setTimeout(() => setStep("gone"), 3200)]; return () => t.forEach(clearTimeout); }, []);
+  return <div className="sealing"><Opening open={step === "open"} name={to} seal><p className="hand hand-1" aria-hidden="true">{step === "gone" ? "" : text}</p></Opening></div>;
 }
 
 /**
@@ -21,8 +16,7 @@ export function Sealing({ text, to }: { text: string; to: string }) {
 export function Stone({ label, onLift, children, open, busy }: { label: string; onLift: () => void; children: ReactNode; open: boolean; busy?: boolean }) {
   return (
     <div className="stone-bed" data-open={open || undefined} data-busy={busy || undefined}>
-      <Envelope wax={!open} />
-      <div className="stone-paper" aria-live="polite">{open && children}</div>
+      <div className="stone-post" aria-live="polite"><Opening open={open}>{open && children}</Opening></div>
       <button type="button" className="stone" onClick={onLift} disabled={open || busy} aria-hidden={open || undefined} tabIndex={open ? -1 : undefined}>
         <img src="/art/seal-stone.webp" width={720} height={720} alt="" draggable={false} />
         <span className="button">{busy ? "Lifting the stone" : label}</span>

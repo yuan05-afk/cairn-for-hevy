@@ -49,11 +49,23 @@ apart("front page: the example letter opens at 100 kg, and no words ever collide
   const bumps: string[] = [];
   await Promise.all([{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }].map(async (viewport) => {
     const v = await visitor(b, { viewport, deviceScaleFactor: 1 }); await v.page.goto(SITE); await v.page.getByRole("heading", { name: "Weights are places." }).waitFor();
-    const letter = v.page.locator(".unfold"), add = v.page.getByRole("button", { name: "Add plates" }), off = v.page.getByRole("button", { name: "Take plates off" });
-    assert.ok(await off.isDisabled()); assert.equal(await letter.evaluate((e) => getComputedStyle(e).opacity), "0");
-    for (const kg of [40, 60, 80, 100]) { await add.click(); await v.page.getByRole("status").filter({ hasText: kg === 100 ? "It is yours" : /sealed|waiting/ }).waitFor(); }
-    assert.ok(await add.isDisabled()); await v.page.waitForFunction(() => getComputedStyle(document.querySelector(".unfold")!).opacity === "1");
-    await off.click(); await v.page.waitForFunction(() => getComputedStyle(document.querySelector(".unfold")!).opacity === "0");
+    const add = v.page.getByRole("button", { name: "Add plates" }), off = v.page.getByRole("button", { name: "Take plates off" });
+    // The link in the opening carries you there, and what you came for is all on the screen.
+    const path = v.page.evaluate(() => new Promise<number[]>((done) => { const ys: number[] = []; const t = setInterval(() => ys.push(scrollY), 50); setTimeout(() => { clearInterval(t); done(ys); }, 3600); }));
+    await v.page.getByRole("link", { name: "Load the bar" }).click(); const ys = await path;
+    assert.ok(new Set(ys).size > 12, `jumped instead of gliding at ${viewport.width}: ${[...new Set(ys)].length} positions`); assert.ok(ys.every((y, k) => !k || y >= ys[k - 1]!), "glided back and forth");
+    assert.ok(Math.abs(await v.page.locator("#try").evaluate((e) => e.getBoundingClientRect().top)) < 3, `did not land on the bar at ${viewport.width}`); assert.ok(v.page.url().endsWith("#try"));
+    if (viewport.height > 700) for (const x of [add, v.page.getByRole("status").filter({ hasText: "waiting at 100" }), ...(viewport.width > 959 ? [v.page.locator(".post")] : [])]) { const r = (await x.boundingBox())!; assert.ok(r.y >= 0 && r.y + r.height <= viewport.height, `cut off at ${viewport.width}`); }
+    // Its words can be read only once the page is out of the envelope.
+    const readable = () => v.page.evaluate(() => { const t = document.querySelector(".post-page p")!; t.scrollIntoView({ block: "center", behavior: "instant" }); const r = document.createRange(); r.selectNodeContents(t); return [...r.getClientRects()].every((q) => [0.1, 0.5, 0.9].every((f) => t.contains(document.elementsFromPoint(q.left + q.width * f, q.top + q.height / 2).find((e) => !e.closest(".glass, nav")) ?? null))) && !t.closest("[inert]"); });
+    const still = () => v.page.evaluate(() => JSON.stringify([".try-title", ".bar", ".stepper", ".stepper button", ".stepper button:last-child", ".try-lift", ".try-side", ".post", ".try", ".counts"].map((q) => { const r = document.querySelector(q)!.getBoundingClientRect(); return [q, Math.round(r.x), Math.round(r.y + scrollY), Math.round(r.width), Math.round(r.height)]; }).concat([["page", document.documentElement.scrollWidth, document.documentElement.scrollHeight]])));
+    assert.ok(await off.isDisabled()); assert.equal(await readable(), false); await v.page.mouse.move(1, 1); await v.page.waitForFunction(() => [...document.querySelectorAll(".try .rise")].every((e) => e.matches("[data-seen]") && !e.getAnimations().length)); const before = await still();
+    for (const kg of [40, 60, 80, 100]) {
+      await add.evaluate((e: HTMLElement) => e.click()); await v.page.getByRole("status").filter({ hasText: kg === 100 ? "It is yours" : /sealed|waiting/ }).waitFor();
+      for (const wait of [120, 400]) { await v.page.waitForTimeout(wait); assert.equal(await still(), before, `the page moved at ${kg} kg, ${viewport.width} wide`); }
+    }
+    assert.ok(await add.isDisabled()); await v.page.waitForTimeout(2700); assert.ok(await readable(), `the open letter cannot be read at ${viewport.width}`); assert.equal(await still(), before);
+    await off.evaluate((e: HTMLElement) => e.click()); await v.page.waitForTimeout(1900); assert.equal(await readable(), false); assert.equal(await still(), before);
     // Scroll the whole scene in small steps. No two texts may ever touch, and no words may cross the plates.
     const seen = new Set<string>(), clash: string[] = [];
     for (let y = 0; y <= 3.2; y += 0.1) {
@@ -73,6 +85,14 @@ apart("front page: the example letter opens at 100 kg, and no words ever collide
     assert.deepEqual(v.complaints, []); await v.context.close();
   }));  assert.deepEqual(bumps, []);
 
+});
+apart("How it works, from any page, glides to the first chapter", async () => {
+  const v = await visitor(b, { viewport: { width: 1280, height: 800 } }); await v.page.goto(`${SITE}/privacy`);
+  await v.page.getByRole("link", { name: "How it works" }).click(); await v.page.waitForURL(/#how$/); await v.page.waitForTimeout(2600);
+  const at = await v.page.evaluate(() => [...document.querySelectorAll(".chapter")].map((e) => +getComputedStyle(e).opacity > 0.98)); assert.deepEqual(at, [true, false, false]);
+  // A turn of the wheel takes over at once.
+  await v.page.getByRole("link", { name: "Cairn", exact: true }).click(); await v.page.waitForTimeout(150); await v.page.mouse.wheel(0, 40); await v.page.waitForTimeout(300); const y = await v.page.evaluate(() => scrollY); await v.page.waitForTimeout(500);
+  assert.ok(y > 100 && Math.abs(await v.page.evaluate(() => scrollY) - y) < 60, "kept gliding against the reader"); assert.deepEqual(v.complaints, []); await v.context.close();
 });
 apart("the middle of every plate button opens that plate, so touch readers land right", async () => {
   const v = await visitor(b); await signIn(v.page, "steady-kg"); await headline(v.page).filter({ hasText: "been to" }).waitFor(); await v.page.waitForTimeout(1500);

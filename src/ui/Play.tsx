@@ -2,6 +2,7 @@
 /** The parts of the front page you can touch. */
 import { useEffect, useRef, useState } from "react";
 import { Bar } from "./Bar";
+import { Opening } from "./Opening";
 import { Plate, seat, shape } from "./Plate";
 import { Envelope } from "./Scene";
 
@@ -19,25 +20,22 @@ const STOPS = [20, 40, 60, 80, 100];
 const SAY: Record<number, string> = { 20: "The empty bar. A letter is waiting at 100.", 40: "Ten a side. Still sealed.", 60: "One plate a side. Still sealed.", 80: "Nearly. It does not mind waiting.", 100: "Two plates a side. It is yours." };
 
 export function LoadTheBar() {
-  const [at, setAt] = useState(0);
-  const kg = STOPS[at]!, there = kg === 100;
+  const [[at, was], setAt] = useState([0, 0]);
+  const kg = STOPS[at]!, there = kg === 100, move = (by: number) => setAt(([n]) => [Math.min(STOPS.length - 1, Math.max(0, n + by)), n]);
   return (
-    <section className="try band" id="try" data-there={there || undefined}>
+    <section className="try" id="try" data-there={there || undefined}>
       <Rise className="try-title"><h2>Go on, load the bar</h2></Rise>
       <Rise className="try-lift" from="left">
-        <Bar kg={kg} />
+        <Bar kg={kg} was={STOPS[was]!} stops={STOPS} />
         <div className="stepper">
-          <button type="button" aria-label="Take plates off" disabled={at === 0} onClick={() => setAt(at - 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
-          <output aria-live="polite"><b key={kg}>{kg}</b> kg</output>
-          <button type="button" aria-label="Add plates" disabled={there} onClick={() => setAt(at + 1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg></button>
+          <button type="button" aria-label="Take plates off" disabled={at === 0} onClick={() => move(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+          <output aria-live="polite"><b key={kg} data-down={at < was || undefined}>{kg}</b> kg</output>
+          <button type="button" aria-label="Add plates" disabled={there} onClick={() => move(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg></button>
         </div>
         <p className="lead" role="status">{SAY[kg]}</p>
       </Rise>
       <Rise className="try-side" from="right">
-        <div className="try-letter">
-          <Envelope wax={!there} />
-          <div className="unfold" inert={!there}><p className="hand hand-1">If you are reading this, you did it. I knew before you did.</p><p className="hand hand-1">Mika</p></div>
-        </div>
+        <Opening open={there} room><p className="hand hand-1">If you are reading this, you did it. I knew before you did.</p><p className="hand hand-1 signed">Mika</p></Opening>
         <p className="quiet">An example. Real letters open only from a lift in your Hevy log.</p>
       </Rise>
     </section>

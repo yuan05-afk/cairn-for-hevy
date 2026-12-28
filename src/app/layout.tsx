@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/mona-sans/wdth.css";
-import "@fontsource/caveat/500.css";
-import "@fontsource/kalam/400.css";
-import "@fontsource/mansalva/400.css";
+import "@fontsource/la-belle-aurore/400.css";
+import "@fontsource/homemade-apple/400.css";
+import "@fontsource/square-peg/400.css";
 import "./globals.css";
+import { Glide } from "@/ui/Glide";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || "http://localhost:4200"),
@@ -16,5 +17,5 @@ export const viewport: Viewport = { themeColor: "#a5bcd2", width: "device-width"
 export const dynamic = "force-dynamic";
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return <html lang="en"><body>{children}</body></html>;
+  return <html lang="en"><body>{children}<Glide /></body></html>;
 }

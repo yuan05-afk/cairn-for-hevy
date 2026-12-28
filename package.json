@@ -18,9 +18,9 @@
   },
   "dependencies": {
     "@fontsource-variable/mona-sans": "^6.0.1",
-    "@fontsource/caveat": "^6.0.0",
-    "@fontsource/kalam": "^6.0.0",
-    "@fontsource/mansalva": "^6.0.0",
+    "@fontsource/homemade-apple": "^6.0.0",
+    "@fontsource/la-belle-aurore": "^6.0.0",
+    "@fontsource/square-peg": "^6.0.1",
     "next": "16.5.3",
     "pg": "8.23.1",
     "react": "19.3.1",
