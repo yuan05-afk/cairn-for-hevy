@@ -279,6 +279,29 @@ apart("'You are here' can be read, for a beginner and a strong lifter, on narrow
   }))
 });
 await Promise.all(alongside);
+// Runs in the page from its first frame: writes down every moment a plate on the move is over words.
+const WATCH = `(() => { const hits = window.__hits = new Set(); let frames = 0;
+  const words = ".top a, .hero-words h1 span, .hero-words > p, .hero-words .button, .reads h2, .reads h3, .reads li > p, .statement h1, .statement p, .statement .button, .stack-head h2, .stack-head button, .pair input, .pair select, .pair label";
+  const plates = ".stage .layer, .top-stones, .stack li, .kept .layer, .desk-plate .plate";
+  const seen = (e) => { let o = 1; for (let x = e; x; x = x.parentElement) { const c = getComputedStyle(x); if (c.visibility === "hidden") return false; o *= +c.opacity; } return o > 0.03; };
+  const look = () => { frames++; window.__frames = frames;
+    const ps = [...document.querySelectorAll(plates)].filter(seen).map((e) => { const p = e.matches(".plate") ? e : e.querySelector(".plate"), r = (p ?? e).getBoundingClientRect(), w = p ? (parseFloat(getComputedStyle(e).getPropertyValue("--r")) || 165) / 186.67 : 1, m = (r.left + r.right) / 2; return { l: m - r.width / 2 * w, r: m + r.width / 2 * w, t: r.top + (p ? r.height * 0.24 : 0), b: r.bottom - (p ? r.height * 0.24 : 0) }; });
+    for (const t of [...document.querySelectorAll(words)].filter(seen)) { const g = document.createRange(); g.selectNodeContents(t); const q = t.matches("input, select, .button") ? t.getBoundingClientRect() : g.getBoundingClientRect(); if (q.width && ps.some((p) => p.l < q.right - 1 && q.left < p.r - 1 && p.t < q.bottom - 1 && q.top < p.b - 1)) hits.add((t.textContent || t.tagName).slice(0, 40)); }
+    requestAnimationFrame(look); }; requestAnimationFrame(look); })()`;
+// Alone, once the rest are done: it has to see every frame.
+await step("plates never pass over words while they arrive", async () => {
+  const bumps: string[] = [];
+  await Promise.all([{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }, { width: 1917, height: 961 }].map(async (viewport) => {
+    const v = await visitor(b, { viewport, deviceScaleFactor: 1 }); await v.context.addInitScript(WATCH);
+    const read = async (where: string) => { const [hits, frames] = await v.page.evaluate(() => { const w = window as unknown as { __hits: Set<string>; __frames: number }; const r = [[...w.__hits], w.__frames] as const; w.__hits.clear(); return r; }); assert.ok(frames > 25, `watched only ${frames} frames of ${where}`); if (hits.length) bumps.push(`${where} at ${viewport.width}: ${hits.join(", ")}`); };
+    await v.page.goto(SITE); await v.page.waitForTimeout(3500); await read("the opening");
+    for (const li of await v.page.locator(".reads li").all()) { await li.evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" })); await v.page.waitForTimeout(700); } await v.page.waitForTimeout(2600); await read("what Cairn reads");
+    await signIn(v.page, "steady-kg"); await v.page.locator(".stack").waitFor(); await v.page.waitForTimeout(2600); await read("the mountain");
+    await v.page.goto(`${SITE}/letters/new`); await v.page.waitForTimeout(1200); await v.page.getByLabel("Weight").selectOption({ index: 6 }); await v.page.waitForTimeout(900); await read("writing");
+    await v.context.close();
+  }));
+  assert.deepEqual(bumps, []);
+});
 await step("no errors in either person's browser", async () => { assert.deepEqual([...dad.complaints, ...kid.complaints], []); });
 
 await b.close();
